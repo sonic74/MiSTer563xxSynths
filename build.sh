@@ -14,4 +14,4 @@ if grep -q "Slack : -" $W/output_files/VirusA.sta.summary; then
 	grep -B1 -A1 "Slack : -" $W/output_files/VirusA.sta.summary; echo "TIMING NOT MET - no release written"; exit 1
 fi
 echo "timing met (all corners)"
-cp $W/output_files/VirusA.rbf releases/${2:-VirusA}_$(date +%Y%m%d).rbf; ls -la releases/${2:-VirusA}_$(date +%Y%m%d).rbf
+mkdir -p releases; cp $W/output_files/VirusA.rbf releases/${2:-VirusA}_$(date +%Y%m%d).rbf; ls -la releases/${2:-VirusA}_$(date +%Y%m%d).rbf
