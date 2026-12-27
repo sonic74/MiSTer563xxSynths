@@ -38,6 +38,7 @@ localparam CONF_STR = {
 	"F2,MIDSYX,Load sounds;",
 	"F1,ROM,Load firmware;",
 	"-;",
+	"SC0,SYX,My sound bank;",
 	"R[8],Save sound;",
 	"T[1],Next program;",
 	"T[2],Previous program;",
@@ -84,7 +85,7 @@ wire        rom_req, rom_ack;
 wire [17:0] rom_addr;
 wire [23:0] rom_data;
 assign DDRAM_CLK = clk_sys;
-wire        bk_wr, bk_wait, eb_wr, save_req, save, save_new, bank_busy, save_copied, save_done, save_done_new;
+wire        bk_wr, bk_wait, eb_wr, save_req, save, save_new, bank_busy, save_copied, save_done, save_done_new, bank_ok, bank_bad;
 wire [19:0] bk_addr;
 wire  [7:0] bk_data, eb_addr, eb_data, my_count;
 wire  [6:0] save_slot, saved_slot, eb_raddr;
@@ -95,7 +96,7 @@ wire  [2:0] save_result;
 wire [15:0] save_digits;
 sound_bank sound_bank (
 	.clk(clk_sys), .reset(~pll_locked), .eb_wr, .eb_addr, .eb_data, .eb_raddr, .eb_q, .save, .save_new, .save_slot, .busy(bank_busy), .copied(save_copied),
-	.done(save_done), .result(save_result), .done_new(save_done_new), .slot(saved_slot), .digits(save_digits), .count(my_count),
+	.done(save_done), .result(save_result), .done_new(save_done_new), .slot(saved_slot), .digits(save_digits), .count(my_count), .file_ok(bank_ok), .file_bad(bank_bad),
 	.mem_wr(bk_wr), .mem_addr(bk_addr), .mem_data(bk_data), .mem_wait(bk_wait),
 	.img_mounted, .img_readonly, .img_size, .sd_lba, .sd_rd, .sd_wr, .sd_ack, .sd_buff_addr(sd_buff_addr[8:0]), .sd_buff_dout, .sd_buff_din, .sd_buff_wr
 );
@@ -148,26 +149,28 @@ assign AUDIO_MIX = 0;
 assign CLK_VIDEO = clk_sys;
 // text line: name and Virus model of the sound; a short message if a file contained no sounds
 reg [27:0] msg = 0;
-reg [103:0] msg_text;
+reg [127:0] msg_text;
 always @(posedge clk_sys) begin
 	if (msg != 0) msg <= msg - 1'd1;
-	if (user_failed) begin msg <= 28'd200000000; msg_text <= "no sounds!   "; end
+	if (user_failed) begin msg <= 28'd200000000; msg_text <= "no sounds!      "; end
+	if (bank_ok) begin msg <= 28'd100000000; msg_text <= "sound bank ready"; end
+	if (bank_bad) begin msg <= 28'd250000000; msg_text <= "not a sound bank"; end
 	if (save_done) begin
 		msg <= (save_result == 0) ? 28'd100000000 : 28'd200000000;
 		case (save_result)
-			0: msg_text <= "sound saved! ";
-			1: msg_text <= "no bank file!";
-			2: msg_text <= "wrong file!  ";
-			3: msg_text <= "read only!   ";
-			4: msg_text <= "bank is full!";
-			default: msg_text <= "write error! ";
+			0: msg_text <= "sound saved!    ";
+			1: msg_text <= "no bank selected";
+			2: msg_text <= "not a sound bank";
+			3: msg_text <= "read only file! ";
+			4: msg_text <= "bank is full!   ";
+			default: msg_text <= "write error!    ";
 		endcase
 	end
 end
 wire  [15:0] model = (program_ver < 6 || program_no >= 1280) ? "  " : (program_ver == 6) ? "B " : (program_ver == 7) ? "C " : "TI";
 status_video status_video (
 	.clk(clk_sys), .ce_pix(CE_PIXEL), .hs(VGA_HS), .vs(VGA_VS), .de(VGA_DE), .r(VGA_R), .g(VGA_G), .b(VGA_B),
-	.program_no, .program_name, .edited, .model, .midi_channel(status[7:3]), .msg_on(msg != 0), .msg({msg_text, "   "}), .running(running && !core_rst), .rom_bad, .rom_loaded, .midi(midi_act), .cc_valid, .cc_num, .cc_val, .strobe, .l(out_l), .r_in(out_r)
+	.program_no, .program_name, .edited, .model, .midi_channel(status[7:3]), .msg_on(msg != 0), .msg(msg_text), .running(running && !core_rst), .rom_bad, .rom_loaded, .midi(midi_act), .cc_valid, .cc_num, .cc_val, .strobe, .l(out_l), .r_in(out_r)
 );
 assign LED_USER = midi_act | ioctl_download;
 endmodule

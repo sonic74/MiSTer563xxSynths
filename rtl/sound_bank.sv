@@ -1,4 +1,4 @@
-// Personal sounds, bank U: a 64 KB file mounted by MiSTer (games/VirusA/boot.vhd), one single dump per 512 byte block:
+// Personal sounds, bank U: a 64 KB .syx file mounted by MiSTer (OSD "My sound bank", remembered), one single dump per 512 byte block:
 //   F0 00 20 33 01 00 10 01 <slot> <256 data bytes> <checksum> F7, rest 0. An unused block is all zero.
 // The file is used only if it has exactly this size and contains nothing else, so no other file can be damaged.
 // The card is written only on a save request, one block, and not at all if the block has this content already.
@@ -21,6 +21,7 @@ module sound_bank (
 	output logic [6:0]  slot,
 	output logic [15:0] digits,              // number appended to the name of a new sound
 	output logic [7:0]  count,               // 0..128
+	output logic        file_ok, file_bad,   // pulses after a file was selected
 	// DDR3 byte writes
 	output logic        mem_wr,
 	output logic [19:0] mem_addr,
@@ -82,7 +83,7 @@ module sound_bank (
 	assign w3 = mw; assign b3 = mb;
 
 	always_ff @(posedge clk) begin
-		s_we <= 1'b0; mem_wr <= 1'b0; done <= 1'b0; copied <= 1'b0; ack_q <= sd_ack;
+		s_we <= 1'b0; mem_wr <= 1'b0; file_ok <= 1'b0; file_bad <= 1'b0; done <= 1'b0; copied <= 1'b0; ack_q <= sd_ack;
 		if (img_mounted) begin
 			mnt_pend <= 1'b1; mnt_ro <= img_readonly; mnt_ok <= (img_size == 64'd65536); mnt_none <= (img_size == 64'd0);
 		end
@@ -90,7 +91,7 @@ module sound_bank (
 			IDLE: if (mnt_pend) begin
 					if (!img_mounted) mnt_pend <= 1'b0;
 					count <= 8'd0; have <= mnt_ok; bad <= !mnt_ok && !mnt_none; ro <= mnt_ro; slot <= 7'd0; op <= LOAD;
-					if (mnt_ok) state <= SDREQ;
+					if (mnt_ok) state <= SDREQ; else if (!mnt_none) file_bad <= 1'b1;
 				end else if (save) begin
 					isnew <= save_new; slot <= save_new ? count[6:0] : save_slot; n <= 9'd0; sum <= 7'h11; op <= save_new ? WRITE : COMPARE;
 					result <= bad ? 3'd2 : !have ? 3'd1 : ro ? 3'd3 : 3'd4;
@@ -129,7 +130,7 @@ module sound_bank (
 					else begin op <= WRITE; state <= SDREQ; end
 				end else if (op == VERIFY) begin
 					if (good && got == 10'd512) state <= MEM; else begin result <= 3'd5; state <= FIN; end
-				end else if (got != 10'd512 || !(zero || good)) begin bad <= 1'b1; have <= 1'b0; count <= 8'd0; state <= IDLE; end
+				end else if (got != 10'd512 || !(zero || good)) begin bad <= 1'b1; have <= 1'b0; count <= 8'd0; state <= IDLE; file_bad <= 1'b1; end
 				else state <= MEM;
 			end
 			// block buffer -> DDR3, 3 bytes per 32 bit word, first one in bits 23..16
@@ -142,7 +143,7 @@ module sound_bank (
 			NEXT: begin
 				if (op == LOAD) begin
 					if (!zero) count <= {1'b0, slot} + 8'd1;
-					slot <= slot + 7'd1; state <= (slot == 7'd127 || mnt_pend) ? IDLE : SDREQ;
+					slot <= slot + 7'd1; state <= (slot == 7'd127 || mnt_pend) ? IDLE : SDREQ; file_ok <= (slot == 7'd127);
 				end else begin
 					if (isnew) count <= {1'b0, slot} + 8'd1;
 					result <= 3'd0; state <= FIN;

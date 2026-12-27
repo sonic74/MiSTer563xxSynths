@@ -11,7 +11,7 @@
 #include "Vtop.h"
 #include "verilated.h"
 static Vtop& T = *new Vtop; static std::vector<uint64_t> mem(0x20000); static std::deque<std::pair<uint64_t, uint64_t>> dq; static uint64_t cyc, frames; static double energy; static std::deque<int> bits; static int bc, bad; static bool loaded, failed;
-static std::vector<uint8_t> img(65536); static int sdst, sdw, sdi, wrfail, sddead, writes; static bool sdop; static int res = -1;
+static std::vector<uint8_t> img(65536); static int sdst, sdw, sdi, wrfail, sddead, writes; static bool sdop; static int res = -1, bok, bbad;
 static void sd()
 {
 	T.sd_buff_wr = 0; if(sddead) { T.sd_ack = 0; sdst = 0; return; }
@@ -25,7 +25,7 @@ static void sd()
 }
 static void tick()
 {
-	sd(); if(T.save_done) res = T.save_result;
+	sd(); if(T.save_done) res = T.save_result; bok += T.bank_ok; bbad += T.bank_bad;
 	T.DDRAM_BUSY = rand() % 4 == 0; T.DDRAM_DOUT_READY = !dq.empty() && dq.front().first <= cyc; T.DDRAM_DOUT = T.DDRAM_DOUT_READY ? dq.front().second : 0xbadbadbadbadbadull; if(T.DDRAM_DOUT_READY) dq.pop_front();
 	if(++bc == 2304) { bc = 0; if(bits.empty()) T.midi_rx = 1; else { T.midi_rx = bits.front(); bits.pop_front(); } }
 	T.eval(); const uint32_t a = T.DDRAM_ADDR & 0x1ffff; if((T.DDRAM_WE || T.DDRAM_RD) && (T.DDRAM_ADDR >> 17) != 0x300) { if(!bad++) puts("address outside of the region"); }
@@ -48,7 +48,7 @@ static void show(const char* t, int prog, const std::string& nm)
 	midi({0x90, 60, 100}); wait(1500); energy = 0; wait(3000); const double l = std::sqrt(energy / 3000); midi({0x80, 60, 0}); wait(300);
 	const bool ok = T.program_no == prog && name().substr(0, nm.size()) == nm && l > 0.0005; bad += !ok; printf("%-44s %c%03d '%s' version %d level %.3f  %s\n", t, 'A' + (T.program_no >> 7), T.program_no & 127, name().c_str(), T.program_ver, l, ok ? "ok" : "WRONG");
 }
-static void mount(size_t size, bool ro) { T.img_size = size; T.img_readonly = ro; T.img_mounted = 1; tick(); T.img_mounted = 0; for(int i = 0; i < 10; ++i) tick(); while(T.bank_busy) tick(); }
+static void mount(size_t size, bool ro) { T.img_size = size; T.img_readonly = ro; T.img_mounted = 1; bok = bbad = 0; tick(); T.img_mounted = 0; for(int i = 0; i < 10; ++i) tick(); while(T.bank_busy) tick(); for(int i = 0; i < 4; ++i) tick(); }
 static int save() { res = -1; T.save_req = 1; tick(); T.save_req = 0; while(res < 0) tick(); for(int i = 0; i < 2000; ++i) tick(); return res; }
 static void chk(const char* t, bool ok) { bad += !ok; printf("%-60s %s\n", t, ok ? "ok" : "WRONG"); }
 static void bankTest()
@@ -57,10 +57,10 @@ static void bankTest()
 	auto blk = [&](int n) { return std::vector<uint8_t>(img.begin() + n * 512, img.begin() + n * 512 + 512); };
 	auto okblk = [&](int n) { auto b = blk(n); int s = 0; for(int i = 5; i < 265; ++i) s += b[i]; bool z = true; for(int i = 267; i < 512; ++i) z &= !b[i]; for(int i = 1; i < 266; ++i) z &= b[i] < 128; return z && b[0] == 0xf0 && b[266] == 0xf7 && b[265] == (s & 127) && b[8] == n; };
 	auto pname = [&](int n) { return std::string(img.begin() + n * 512 + 249, img.begin() + n * 512 + 259); };
-	chk("save without a file: refused", save() == 1 && !writes); mount(0, false); chk("empty mount: refused", save() == 1 && !writes);
-	mount(4096, false); chk("file of another size: refused", save() == 2 && !writes); for(auto& b : img) b = rand(); mount(65536, false); chk("random data of the right size: refused", save() == 2 && !writes);
+	chk("save without a file: refused", save() == 1 && !writes); mount(0, false); chk("empty mount: refused, no message", !bok && !bbad && save() == 1 && !writes);
+	mount(4096, false); chk("file of another size: refused, reported", !bok && bbad == 1 && save() == 2 && !writes); for(auto& b : img) b = rand(); mount(65536, false); chk("random data of the right size: refused, reported", !bok && bbad == 1 && save() == 2 && !writes);
 	std::fill(img.begin(), img.end(), 0); img[127 * 512 + 400] = 1; mount(65536, false); chk("one strange byte in the last block: refused", save() == 2 && !writes);
-	std::fill(img.begin(), img.end(), 0); mount(65536, true); chk("write protected: refused", save() == 3 && !writes && T.my_count == 0); mount(65536, false); chk("empty bank accepted", T.my_count == 0);
+	std::fill(img.begin(), img.end(), 0); mount(65536, true); chk("write protected: refused", save() == 3 && !writes && T.my_count == 0); mount(65536, false); chk("empty bank accepted, reported", bok == 1 && !bbad && T.my_count == 0);
 	step(1); step(1); const int p0 = T.program_no; midi({0xb0, 40, 77, 0xb0, 42, 99, 0xb0, 7, 100, 0xb0, 1, 50, 0xb1, 119, 5}); wait(500); chk("controllers: marked as edited", T.edited); chk("save program 2", save() == 0 && writes == 1 && T.my_count == 1 && T.program_no == 1280);
 	{ auto b = blk(0); chk("block: format, controllers 40 42 119, 1 not stored", okblk(0) && b[9 + 40] == 77 && b[9 + 42] == 99 && b[9 + 119] == 5 && b[9 + 1] == 0); printf("   name '%s' version %d (from program %d)\n", pname(0).c_str(), b[9], p0); }
 	chk("saved: no longer edited", !T.edited); show("sound goes on after saving", 1280, pname(0)); chk("notes do not count as edit", !T.edited); midi({0xb0, 40, 20}); wait(300); chk("save again: same place", save() == 0 && writes == 2 && T.my_count == 1 && img[9 + 40] == 20 && img[9 + 42] == 99 && okblk(0));
@@ -74,6 +74,11 @@ static void bankTest()
 	for(int i = 2; i < 127; ++i) { std::copy(img.begin() + 512, img.begin() + 1024, img.begin() + i * 512); } mount(65536, false); chk("127 sounds", T.my_count == 127); T.program_no; midi({0xb0, 32, 0, 0xc0, 3}); wait(3000); chk("last place", save() == 0 && T.program_no == 1407 && okblk(127)); midi({0xb0, 32, 0, 0xc0, 3}); wait(3000); { auto k = img; const int w = writes; chk("bank full: refused", save() == 4 && img == k && writes == w); }
 	file("releases/boot.rom", 0); while(!T.running) tick(); wait(1500); midi({0xb0, 40, 1}); wait(300); { const bool e = T.edited; step(1); chk("other program: no longer edited", e && !T.edited); step(-1); } chk("bank still there after a firmware reload", T.my_count == 128 && T.program_no == 0); step(-1); show("last one", 1407, pname(127));
 	std::ofstream("sim/files/data/saved.vhd", std::ios::binary).write((char*)img.data(), img.size()); file("sim/files/data/saved.vhd", 2); chk("bank file loads as an ordinary .syx", loaded && T.user_count == 128);
+}
+static void exportTest(const char* dir)
+{
+	auto expect = [&](const char* f, int n) { file(std::string(dir) + "/" + f, 2); const bool ok = loaded && T.user_count == n; bad += !ok; printf("%-34s %d sounds %s\n", f, T.user_count, ok ? "ok" : "WRONG"); wait(2500); };
+	expect("all sounds.syx", 128); show("first one of the .syx", 256, "Virus   00"); expect("all sounds.mid", 128); show("first one of the .mid", 256, "Virus   00"); expect("U127 V-Pad 1 27.mid", 1); show("single .mid", 256, "V-Pad 1 27"); expect("U127 V-Pad 1 27.syx", 1); show("single .syx", 256, "V-Pad 1 27");
 }
 static void knobTest()
 {
@@ -91,7 +96,7 @@ static void knobTest()
 int main(int argc, char** argv)
 {
 	std::map<std::string, std::vector<std::vector<uint32_t>>> ex; { std::ifstream f("sim/files/data/expect.txt"); std::string l; while(std::getline(f, l)) { std::istringstream s(l); std::string n; int c; s >> n >> c; auto& v = ex[n]; for(int i = 0; i < c; ++i) { std::getline(f, l); std::istringstream q(l); std::vector<uint32_t> w; uint32_t x; while(q >> std::hex >> x) w.push_back(x); v.push_back(w); } } }
-	T.midi_rx = 1; T.rst = 1; for(int i = 0; i < 20; ++i) tick(); T.rst = 0; file("releases/boot.rom", 0); while(!T.running) tick(); wait(1500); show("after start", 0, "Overture K"); if(argc > 1) { if(argv[1][0] == 'k') knobTest(); else bankTest(); printf("%s\n", bad ? "ERRORS" : "all correct"); return bad; }
+	T.midi_rx = 1; T.rst = 1; for(int i = 0; i < 20; ++i) tick(); T.rst = 0; file("releases/boot.rom", 0); while(!T.running) tick(); wait(1500); show("after start", 0, "Overture K"); if(argc > 1) { if(argv[1][0] == 'k') knobTest(); else if(argv[1][0] == 'e') exportTest(argv[2]); else bankTest(); printf("%s\n", bad ? "ERRORS" : "all correct"); return bad; }
 	auto load = [&](const char* n)
 	{
 		file(std::string("sim/files/data/") + n, 2); auto& e = ex[n]; size_t err = 0; for(size_t s = 0; s < e.size(); ++s) for(int w = 0; w < 86; ++w) { const uint32_t a = 0x18000 + s * 128 + w; err += (uint32_t(mem[a / 2] >> (a & 1 ? 32 : 0)) & 0xffffff) != e[s][w]; }

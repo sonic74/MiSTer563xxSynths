@@ -108,8 +108,8 @@
 - [x] Controller display: rtl/param_display.sv (name, value text, bar for 2.5 s), tables tools/gen/gen_param.py from Access' "Addendum OS28" (parameter list
       of the A, more exact than gearmulator's C list). The OS stores raw values also outside of a parameter's range (sim/sys/ccrange.cpp), only unison is
       limited to 12 voices; the display shows the plain number there. Test: sim/param, CC=n,v sim/run_video.sh.
-- [x] Saving sounds, bank U (programs 1280..1407, DDR3 ROM word $38000): rtl/sound_bank.sv, file games/VirusA/boot.vhd (64 KB of zeros when new, mounted
-      by MiSTer by itself), one dump per 512 byte block. Writes only on a save request, one block, skipped if unchanged; read back and compared.
+- [x] Saving sounds, bank U (programs 1280..1407, DDR3 ROM word $38000): rtl/sound_bank.sv, a 64 KB .syx (zeros when new) chosen in the OSD (SC0, remembered in
+      config/VirusA.s0; without that MiSTer mounts games/VirusA/boot.vhd), one dump per 512 byte block. Writes only on a save request, one block, skipped if unchanged; read back and compared.
       File is refused unless size and all blocks fit. virus_host keeps the edit buffer: the sound as converted by the OS (answer $F400F4, version 6) +
       controllers (position = number, proven by sim/sys/savecheck.cpp; stored ones: rtl/param_stored.svh). Test: sim/run_files.sh bank.
       Not saved: page B (arpeggiator etc.), only reachable by SysEx. MIDI: bank select 10.
