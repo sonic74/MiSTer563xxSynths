@@ -1,0 +1,90 @@
+diff --git a/source/dsp56kEmu/dsp.cpp b/source/dsp56kEmu/dsp.cpp
+index 2fec643..0899e43 100644
+--- a/source/dsp56kEmu/dsp.cpp
++++ b/source/dsp56kEmu/dsp.cpp
+@@ -214,6 +214,7 @@ namespace dsp56k
+ 		// The vector base address register moves the whole table: the interrupt starts at VBA[23:8] plus the vector.
+ 		// Its low 8 bits read as zero on the chip
+ 		const TWord vba = (reg.vba.var & 0xffff00) + _vector;
++		if(g_traceHooks.onInterrupt) g_traceHooks.onInterrupt(this, _vector);
+ 
+ 		pcCurrentInstruction = vba;
+ 		m_processingMode = FastInterrupt;
+@@ -1164,15 +1165,19 @@ namespace dsp56k
+ 	// _____________________________________________________________________________
+ 	// memWrite
+ 	//
++	TraceHooks g_traceHooks;
++
+ 	bool DSP::memWrite( EMemArea _area, TWord _offset, TWord _value )
+ 	{
+ 		aarTranslate(_area, _offset);
++		if(g_traceHooks.onMem) g_traceHooks.onMem(_area, _offset, true, _value);
+ 		return mem.dspWrite( _area, _offset, _value );
+ 	}
+ 
+ 	bool DSP::memWriteP(TWord _offset, TWord _value)
+ 	{
+ 		aarTranslate(MemArea_P, _offset);
++		if(g_traceHooks.onMem) g_traceHooks.onMem(MemArea_P, _offset, true, _value);
+ 
+ 		const auto oldValue = mem.get(MemArea_P, _offset);
+ 
+@@ -1189,6 +1194,7 @@ namespace dsp56k
+ 
+ 	bool DSP::memWritePeriph( EMemArea _area, TWord _offset, TWord _value )
+ 	{
++		if(g_traceHooks.onMem) g_traceHooks.onMem(_area, _offset | 0xff0000, true, _value);
+ 		perif[_area - MemArea_X]->write(_offset | 0xff0000, _value );
+ 		return true;
+ 	}
+@@ -1246,6 +1252,7 @@ namespace dsp56k
+ 	// 	}
+ 
+ 		aarTranslate(_area, _offset);
++		if(g_traceHooks.onMem) g_traceHooks.onMem(_area, _offset, false, 0);
+ 
+ 		return mem.get(_area, _offset);
+ 	}
+@@ -1258,7 +1265,10 @@ namespace dsp56k
+ 
+ 	TWord DSP::memReadPeriph(EMemArea _area, TWord _offset, Instruction _inst) const
+ 	{
+-		return perif[_area - MemArea_X]->read(_offset | 0xff0000, _inst);
++		if(g_traceHooks.onMem) g_traceHooks.onMem(_area, _offset | 0xff0000, false, 0);
++		const auto v = perif[_area - MemArea_X]->read(_offset | 0xff0000, _inst);
++		if(g_traceHooks.onPeriphRead) g_traceHooks.onPeriphRead(_area, _offset | 0xff0000, v);
++		return v;
+ 	}
+ 	TWord DSP::memReadPeriphFFFF80(EMemArea _area, TWord _offset, Instruction _inst) const
+ 	{
+diff --git a/source/dsp56kEmu/dsp.h b/source/dsp56kEmu/dsp.h
+index d7152c0..fe8ba6e 100644
+--- a/source/dsp56kEmu/dsp.h
++++ b/source/dsp56kEmu/dsp.h
+@@ -43,6 +43,16 @@ namespace dsp56k
+ 
+ 	static constexpr bool g_useJIT = g_jitSupported;
+ 
++	// m563xx tracing hooks (interpreter only)
++	struct TraceHooks
++	{
++		void (*onExec)(DSP* _dsp, TWord _pc) = nullptr;
++		void (*onMem)(EMemArea _area, TWord _addr, bool _write, TWord _value) = nullptr;
++		void (*onInterrupt)(DSP* _dsp, TWord _vector) = nullptr;
++		void (*onPeriphRead)(EMemArea _area, TWord _addr, TWord _value) = nullptr;
++	};
++	extern TraceHooks g_traceHooks;
++
+ 	class DSP final
+ 	{
+ 		friend class InterpreterUnitTests;
+@@ -222,6 +232,8 @@ namespace dsp56k
+ 
+ 			pcCurrentInstruction = reg.pc.toWord();
+ 			m_srCurrentInstruction = reg.sr.toWord();
++			if(g_traceHooks.onExec)
++				g_traceHooks.onExec(this, pcCurrentInstruction);
+ 
+ 			const auto op = fetchPC();
+ 

@@ -1,0 +1,20 @@
+# firmware and everything derived from it must never be published
+/fw/
+/*.zip
+boot.rom
+*.syx
+*.mid
+*.bin
+/sim/files/data/
+# results, fetched and generated files
+/out/
+/ref/
+/tools/verilator/
+obj/
+__pycache__/
+/sim/*/tb
+/sim/audio/clip
+/sim/core/coretb
+/releases/*
+# personal
+/AGENTS.md

@@ -1,0 +1,17 @@
+set_global_assignment -name FAMILY "Cyclone V"
+set_global_assignment -name DEVICE 5CSEBA6U23I7
+set_global_assignment -name TOP_LEVEL_ENTITY dsp_top
+set_global_assignment -name SYSTEMVERILOG_FILE dsp56k_pkg.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ram.sv
+set_global_assignment -name SYSTEMVERILOG_FILE dsp_mem.sv
+set_global_assignment -name SYSTEMVERILOG_FILE dsp56303_periph.sv
+set_global_assignment -name SYSTEMVERILOG_FILE dsp56k_core.sv
+set_global_assignment -name SYSTEMVERILOG_FILE dsp56303.sv
+set_global_assignment -name SYSTEMVERILOG_FILE dsp_top.sv
+set_global_assignment -name SDC_FILE dsp.sdc
+set_global_assignment -name OPTIMIZATION_MODE "HIGH PERFORMANCE EFFORT"
+set_global_assignment -name NUM_PARALLEL_PROCESSORS 8
+set_instance_assignment -name VIRTUAL_PIN ON -to din*
+set_instance_assignment -name VIRTUAL_PIN ON -to dout*
+
+set_global_assignment -name LAST_QUARTUS_VERSION "17.0.2 Lite Edition"

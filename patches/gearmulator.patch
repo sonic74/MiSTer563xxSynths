@@ -1,0 +1,37 @@
+diff --git a/source/axel/CMakeLists.txt b/source/axel/CMakeLists.txt
+index d391698..b3ef89a 100644
+--- a/source/axel/CMakeLists.txt
++++ b/source/axel/CMakeLists.txt
+@@ -7,6 +7,9 @@ if(${CMAKE_PROJECT_NAME}_SYNTH_OSIRUS OR ${CMAKE_PROJECT_NAME}_SYNTH_OSTIRUS)
+ 	add_subdirectory(virusIntegrationTest)
+ 	add_subdirectory(virusRomHashTest)
+ 	add_subdirectory(virusArpTest)
++	add_subdirectory(${CMAKE_SOURCE_DIR}/../../tools/vatrace ${CMAKE_BINARY_DIR}/vatrace)
++	add_subdirectory(${CMAKE_SOURCE_DIR}/../../sim/cosim ${CMAKE_BINARY_DIR}/cosim)
++	add_subdirectory(${CMAKE_SOURCE_DIR}/../../sim/sys ${CMAKE_BINARY_DIR}/systb)
+ 	if(${CMAKE_PROJECT_NAME}_BUILD_JUCEPLUGIN)
+ 		add_subdirectory(virusJucePlugin EXCLUDE_FROM_ALL)
+ 		if(${CMAKE_PROJECT_NAME}_SYNTH_OSIRUS)
+diff --git a/source/claudia/n2x/CMakeLists.txt b/source/claudia/n2x/CMakeLists.txt
+index 88cb082..ebe733e 100644
+--- a/source/claudia/n2x/CMakeLists.txt
++++ b/source/claudia/n2x/CMakeLists.txt
+@@ -6,3 +6,5 @@ add_subdirectory(n2xTestConsole)
+ if(${CMAKE_PROJECT_NAME}_BUILD_JUCEPLUGIN)
+ 	add_subdirectory(n2xJucePlugin)
+ endif()
++add_executable(n2xload ${CMAKE_SOURCE_DIR}/../../tools/n2xload/n2xload.cpp)
++target_link_libraries(n2xload PUBLIC n2xLib)
+diff --git a/source/claudia/n2x/n2xLib/n2xdsp.cpp b/source/claudia/n2x/n2xLib/n2xdsp.cpp
+index cbcf297..34b310c 100644
+--- a/source/claudia/n2x/n2xLib/n2xdsp.cpp
++++ b/source/claudia/n2x/n2xLib/n2xdsp.cpp
+@@ -169,7 +169,7 @@ namespace n2x
+ 
+ 	void DSP::hdiSendIrqToDSP(const uint8_t _irq)
+ 	{
+-		if(m_hardware.requestingHaltDSPs() && getHaltDSP().isHalting())
++		if(dsp56k::g_useJIT && m_hardware.requestingHaltDSPs() && getHaltDSP().isHalting())	// m563xx: there is no JIT to call in interpreter builds
+ 		{
+ 			// this is a very hacky way to execute a DSP interrupt even though the DSP is halted. This case happens if the DSPs run too fast
+ 			// and are halted by the sync code, but the UC wants to inject an interrupt, which needs to be executed immediately.

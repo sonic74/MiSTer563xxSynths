@@ -1,0 +1,6 @@
+add_executable(vatrace vatrace.cpp)
+target_link_libraries(vatrace PUBLIC virusLib)
+add_executable(dis dis.cpp)
+target_link_libraries(dis PUBLIC virusLib)
+add_executable(romcheck romcheck.cpp)
+target_link_libraries(romcheck PUBLIC virusLib)
