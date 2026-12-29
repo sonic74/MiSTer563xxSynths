@@ -191,13 +191,14 @@ module dsp56303_periph #(
 
 	assign host_rx_full  = (rxf_cnt == FD);
 	assign host_rx_count = rxf_cnt;
-	assign host_tx_empty = (txf_cnt == 0);
-	assign host_tx_data  = txf[txf_rp];
+	// MW: no FIFO towards the host, a word that is not taken yet is replaced by the next one (gearmulator's HOTX)
+	assign host_tx_empty = MW ? !htx_full : (txf_cnt == 0);
+	assign host_tx_data  = MW ? htx_reg : txf[txf_rp];
 	assign host_flags_out = hcr[4:3];
 
 	wire hrx_pop  = (rd && io_addr == 7'h46 && !rx_empty) || rx_head_flag || hc_pop;
 	wire htx_wr   = core_wr && io_addr == 7'h47;
-	wire htx_push = htx_full && !tx_full;
+	wire htx_push = MW ? (host_tx_rd && htx_full) : (htx_full && !tx_full);
 	wire host_push = host_rx_wr && rxf_cnt != FD;
 	wire host_pop  = host_tx_rd && txf_cnt != 0;
 
