@@ -1,6 +1,8 @@
 // DSP memory system for the Microwave II, as gearmulator's flat memory with the external RAM at $20000 shared by X and Y:
 //   P $0000-$0fff, X $000-$7ff, Y $000-$7ff: internal (P is not used above, X/Y reads elsewhere below $20000 give 0)
-//   X/Y $20000-$27fff (wavetables) and $80000-$97fff (effects): 128K words of RAM
+//   X/Y $20000-$27fff (wavetables): 32K x 8 bits (23-16) and a flag "low 16 bits are 0"; otherwise they read as the test pattern
+//   (below), the only other values the firmware writes there
+//   X/Y $80000-$97fff (effects): 96K words of RAM
 //   the rest of the four windows that the firmware tests at boot ($20000-$5ffff, $80000-$9ffff, $400000-$400fff) answers with the
 //   test pattern ($789123 + n * $10305 for the n-th word of a window): the test passes and later reads of words the firmware never
 //   wrote again give what the emulator has there. All other addresses read 0, writes to them are ignored.
@@ -40,9 +42,11 @@ module mw_dsp_mem (
 	input  logic [23:0] h_wdata
 );
 	function automatic logic is_int(input logic [23:0] a); is_int = (a[23:11] == 13'd0); endfunction
-	// RAM index of an external address, valid if ram_hit
-	function automatic logic ram_hit(input logic [23:0] a); ram_hit = (a[23:15] == 9'h004) || (a >= 24'h080000 && a < 24'h098000); endfunction
-	function automatic logic [16:0] ram_idx(input logic [23:0] a); ram_idx = (a[23:15] == 9'h004) ? {2'b00, a[14:0]} : 17'(a - 24'h078000); endfunction
+	// external RAM: waves $20000-$27fff, effects $80000-$8ffff (64K) and $90000-$97fff (32K)
+	function automatic logic is_wave(input logic [23:0] a); is_wave = a[23:15] == 9'h004; endfunction
+	function automatic logic is_fxa(input logic [23:0] a); is_fxa = a[23:16] == 8'h08; endfunction
+	function automatic logic is_fxb(input logic [23:0] a); is_fxb = a[23:15] == 9'h012; endfunction
+	function automatic logic ram_hit(input logic [23:0] a); ram_hit = is_wave(a) || is_fxa(a) || is_fxb(a); endfunction
 	// test pattern windows
 	function automatic logic win_hit(input logic [23:0] a);
 		win_hit = (a >= 24'h020000 && a < 24'h060000) || (a >= 24'h080000 && a < 24'h0a0000) || (a >= 24'h400000 && a < 24'h401000);
@@ -66,11 +70,25 @@ module mw_dsp_mem (
 	wire lye = m_rdy && !is_int(m_ya);
 	assign m_ready = !((lxe || lye) && st_ext);
 
-	logic [23:0] ea_q, eb_q, pa_q, pb_q, xq, yq, xdq;
-	ram_tdp #(.AW(17), .DW(24)) ext (
+	logic [23:0] pa_q, pb_q, xq, yq, xdq;
+	logic [8:0]  wa_q, wb_q;
+	logic [23:0] fa_q, fb_q, ga_q, gb_q;
+	wire [23:0] axa = sxe ? s_xa : m_xa;       // port A: X, port B: Y
+	wire [23:0] aya = sye ? s_ya : m_ya;
+	ram_tdp #(.AW(15), .DW(9)) wave (
 		.clk,
-		.we_a(!rst && sxe), .re_a(1'b1), .a_a(sxe ? ram_idx(s_xa) : ram_idx(m_xa)), .d_a(s_xd), .q_a(ea_q),
-		.we_b(!rst && sye), .re_b(1'b1), .a_b(sye ? ram_idx(s_ya) : ram_idx(m_ya)), .d_b(s_yd), .q_b(eb_q)
+		.we_a(!rst && sxe && is_wave(s_xa)), .re_a(1'b1), .a_a(axa[14:0]), .d_a({s_xd[23:16], s_xd[15:0] == 16'd0}), .q_a(wa_q),
+		.we_b(!rst && sye && is_wave(s_ya)), .re_b(1'b1), .a_b(aya[14:0]), .d_b({s_yd[23:16], s_yd[15:0] == 16'd0}), .q_b(wb_q)
+	);
+	ram_tdp #(.AW(16), .DW(24)) fxa (
+		.clk,
+		.we_a(!rst && sxe && is_fxa(s_xa)), .re_a(1'b1), .a_a(axa[15:0]), .d_a(s_xd), .q_a(fa_q),
+		.we_b(!rst && sye && is_fxa(s_ya)), .re_b(1'b1), .a_b(aya[15:0]), .d_b(s_yd), .q_b(fb_q)
+	);
+	ram_tdp #(.AW(15), .DW(24)) fxb (
+		.clk,
+		.we_a(!rst && sxe && is_fxb(s_xa)), .re_a(1'b1), .a_a(axa[14:0]), .d_a(s_xd), .q_a(ga_q),
+		.we_b(!rst && sye && is_fxb(s_ya)), .re_b(1'b1), .a_b(aya[14:0]), .d_b(s_yd), .q_b(gb_q)
 	);
 	ram_tdp #(.AW(12), .DW(24)) pint (
 		.clk, .we_a(1'b0), .re_a(1'b1), .a_a(f_addr[11:0]), .d_a(24'd0), .q_a(pa_q),
@@ -94,20 +112,23 @@ module mw_dsp_mem (
 	);
 	assign dma_ack = dma_rd || (dma_wr && (dma_space ? ys_dma : xs_dma));
 
-	// read source of the next cycle: 0 internal, 1 RAM, 2 pattern/zero (value registered)
+	// read source of the next cycle: 0 internal, 1 waves, 2 pattern/zero (value registered), 3 effects
 	logic [1:0] xsrc, ysrc;
+	logic       xfb, yfb;
 	logic [23:0] xpat, ypat;
 	logic dma_y;
 	always_ff @(posedge clk) begin
-		xsrc <= is_int(m_xa) ? 2'd0 : ram_hit(m_xa) ? 2'd1 : 2'd2;
-		ysrc <= is_int(m_ya) ? 2'd0 : ram_hit(m_ya) ? 2'd1 : 2'd2;
+		xsrc <= is_int(m_xa) ? 2'd0 : is_wave(m_xa) ? 2'd1 : (is_fxa(m_xa) || is_fxb(m_xa)) ? 2'd3 : 2'd2;
+		ysrc <= is_int(m_ya) ? 2'd0 : is_wave(m_ya) ? 2'd1 : (is_fxa(m_ya) || is_fxb(m_ya)) ? 2'd3 : 2'd2;
+		xfb <= is_fxb(m_xa); yfb <= is_fxb(m_ya);
 		xpat <= win_hit(m_xa) ? pattern(m_xa) : 24'd0;
 		ypat <= win_hit(m_ya) ? pattern(m_ya) : 24'd0;
 		dma_y <= dma_space;
 	end
 	assign f_data = pa_q;
 	assign p_q = pb_q;
-	assign x_q = xsrc == 2'd0 ? xq : xsrc == 2'd1 ? ea_q : xpat;
-	assign y_q = ysrc == 2'd0 ? yq : ysrc == 2'd1 ? eb_q : ypat;
+	// waves: the low 16 bits are 0 or those of the test pattern (xpat holds the pattern of the address)
+	assign x_q = xsrc == 2'd0 ? xq : xsrc == 2'd1 ? {wa_q[8:1], wa_q[0] ? 16'd0 : xpat[15:0]} : xsrc == 2'd3 ? (xfb ? ga_q : fa_q) : xpat;
+	assign y_q = ysrc == 2'd0 ? yq : ysrc == 2'd1 ? {wb_q[8:1], wb_q[0] ? 16'd0 : ypat[15:0]} : ysrc == 2'd3 ? (yfb ? gb_q : fb_q) : ypat;
 	assign dma_rdata = dma_y ? 24'd0 : xdq;
 endmodule

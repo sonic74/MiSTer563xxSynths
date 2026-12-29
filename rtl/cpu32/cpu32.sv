@@ -108,7 +108,7 @@ module cpu32 (
 	typedef enum logic [5:0] {
 		ST_RESET, ST_BOUND, ST_FETCH, ST_DECODE, ST_EXEC,
 		ST_EA, ST_EA_EXT, ST_EA_IX, ST_EA_BD, ST_EA_ABSL, ST_EA_IMM,
-		ST_BUS, ST_EXC, ST_DIV, ST_STOP, ST_HALT, ST_DEC2
+		ST_BUS, ST_EXC, ST_DIV, ST_STOP, ST_HALT, ST_DEC2, ST_SHIFT
 	} st_t;
 	st_t st, ret;
 	logic [5:0] ph;                      // step within ST_EXEC
@@ -185,64 +185,15 @@ module cpu32 (
 		endcase
 	endfunction
 
-	// shifts and rotates: {result, X, C, V}, X unchanged is given back unchanged
-	function automatic logic [34:0] shift(input logic [2:0] kind, input logic left, input logic [1:0] sz, input logic [31:0] v,
-	                                      input logic [5:0] cnt, input logic xin);
-		// kind: 0 AS, 1 LS, 2 ROX, 3 RO
-		logic [31:0] m, r;
-		logic c, x, ov;
-		logic [6:0] bits;
-		int n;
-		m = szmask(sz);
-		v = v & m;
-		bits = sz == 2'd0 ? 7'd8 : sz == 2'd1 ? 7'd16 : 7'd32;
-		r = v; c = 1'b0; x = xin; ov = 1'b0;
-		n = cnt;
-		case (kind)
-			3'd0, 3'd1: begin
-				if (n != 0) begin
-					if (left) begin
-						for (int i = 0; i < 64; i++) if (i < n) begin
-							c = msb(sz, r);
-							if (kind == 3'd0 && (msb(sz, r) != msb(sz, (r << 1) & m))) ov = 1'b1;
-							r = (r << 1) & m;
-						end
-					end else begin
-						for (int i = 0; i < 64; i++) if (i < n) begin
-							c = r[0];
-							r = (kind == 3'd0) ? (((r >> 1) | (msb(sz, r) ? (m ^ (m >> 1)) : 32'd0)) & m) : (r >> 1);
-						end
-					end
-					x = c;
-				end
-			end
-			3'd2: begin
-				if (n != 0) begin
-					int k;
-					k = n % (bits + 1);
-					for (int i = 0; i < 64; i++) if (i < k) begin
-						logic o;
-						if (left) begin o = msb(sz, r); r = ((r << 1) | {31'd0, x}) & m; end
-						else begin o = r[0]; r = (r >> 1) | (x ? (m ^ (m >> 1)) : 32'd0); end
-						x = o;
-					end
-				end
-				c = x;
-			end
-			default: begin
-				if (n != 0) begin
-					int k;
-					k = n % bits;
-					for (int i = 0; i < 32; i++) if (i < k) begin
-						if (left) r = ((r << 1) | {31'd0, msb(sz, r)}) & m;
-						else r = (r >> 1) | (r[0] ? (m ^ (m >> 1)) : 32'd0);
-					end
-					c = left ? r[0] : msb(sz, r);
-				end
-			end
-		endcase
-		shift = {r, x, c, ov};
-	endfunction
+	// shifts and rotates, one bit per clock (ST_SHIFT): value, count, kind (0 AS, 1 LS, 2 ROX, 3 RO), left, X, C, V
+	logic [31:0] shv; logic [5:0] shn; logic [1:0] shk; logic shl, shx, shc, sho;
+	task automatic shstart(input logic [1:0] k, input logic l, input logic [1:0] s_, input logic [31:0] v, input logic [5:0] n, input logic [5:0] p);
+		shv <= v & szmask(s_); shn <= n; shk <= k; shl <= l; shx <= X; shc <= 1'b0; sho <= 1'b0; sz <= s_;
+		ph <= p; st <= ST_SHIFT;
+	endtask
+
+	// the operand of the effective address: register, immediate or the data of the last read
+	wire [31:0] opv = (eak == 2'd2) ? bdat : eaval(eak, ear, eaa, 32'd0);
 
 	//==============================================================================================
 	// decode
@@ -374,7 +325,7 @@ module cpu32 (
 	task automatic setsr(input logic [15:0] v);
 		{T1, T0, S, M} <= {v[15], v[14], v[13], v[12]};
 		IM <= v[10:8]; {X, N, Z, V, C} <= v[4:0];
-		if (v[13] != S) begin A[7] <= osp; osp <= A[7]; end
+		if (v[13] != S) begin rw({1'b1, 3'(7)}, osp); osp <= A[7]; end
 	endtask
 	// division of a signed or unsigned 64 bit dividend by a 32 bit divisor (not 0), continue at step p
 	task automatic divgo(input logic [63:0] n, input logic [31:0] d, input logic sgn, input logic [5:0] p);
@@ -386,6 +337,15 @@ module cpu32 (
 	endtask
 	wire [63:0] dq = dvneg_q ? 64'd0 - dvd[63:0] : dvd[63:0];     // quotient
 	wire [31:0] dr = dvneg_r ? 32'd0 - dvd[95:64] : dvd[95:64];   // remainder
+	// register file writes go through two ports (applied at the end of the clock): fewer multiplexers in front of the registers.
+	// The second write of a clock wins if both write the same register.
+	logic        w1_en, w2_en;
+	logic [3:0]  w1_i, w2_i;
+	logic [31:0] w1_v, w2_v;
+	task automatic rw(input logic [3:0] i, input logic [31:0] v);
+		if (!w1_en) begin w1_en = 1'b1; w1_i = i; w1_v = v; end
+		else begin w2_en = 1'b1; w2_i = i; w2_v = v; end
+	endtask
 	task automatic setnz(input logic [1:0] s, input logic [31:0] v);
 		N <= msb(s, v); Z <= iszero(s, v);
 	endtask
@@ -400,6 +360,7 @@ module cpu32 (
 			{T1, T0, M} <= 3'd0; S <= 1'b1; IM <= 3'd7; {X, N, Z, V, C} <= 5'b00100;	// Z as Musashi after reset
 			PC <= reset_pc; A[7] <= reset_sp; lvl7_q <= 1'b0; stopped <= 1'b0; dbg_bad <= 1'b0; ph <= 6'd0; IR <= 16'd0;
 		end else begin
+			w1_en = 1'b0; w2_en = 1'b0; w1_i = 4'd0; w2_i = 4'd0; w1_v = 32'd0; w2_v = 32'd0;
 			case (st)
 			ST_RESET: st <= ST_BOUND;
 
@@ -436,8 +397,8 @@ module cpu32 (
 					3'd0: begin eak <= 2'd0; st <= ST_EXEC; end
 					3'd1: begin eak <= 2'd1; st <= ST_EXEC; end
 					3'd2: begin eaa <= A[ear]; st <= ST_EXEC; end
-					3'd3: begin eaa <= A[ear]; A[ear] <= A[ear] + inc; st <= ST_EXEC; end
-					3'd4: begin eaa <= A[ear] - inc; A[ear] <= A[ear] - inc; st <= ST_EXEC; end
+					3'd3: begin eaa <= A[ear]; rw({1'b1, 3'(ear)}, A[ear] + inc); st <= ST_EXEC; end
+					3'd4: begin eaa <= A[ear] - inc; rw({1'b1, 3'(ear)}, A[ear] - inc); st <= ST_EXEC; end
 					3'd5: begin eabase <= A[ear]; fetch(2'd1, ST_EA_EXT); end
 					3'd6: begin eabase <= A[ear]; fetch(2'd1, ST_EA_IX); end
 					default: case (ear)
@@ -488,7 +449,7 @@ module cpu32 (
 					6'd0: begin
 						exsr <= SR;
 						T1 <= 1'b0; T0 <= 1'b0;
-						if (!S) begin A[7] <= osp; osp <= A[7]; end
+						if (!S) begin rw({1'b1, 3'(7)}, osp); osp <= A[7]; end
 						S <= 1'b1;
 						if (exint) IM <= exlvl;
 						expc <= exfmt == 2'd1 ? PPC : PC;
@@ -503,12 +464,12 @@ module cpu32 (
 					6'd3: begin rv <= bdat; eph <= 6'd4; end
 					// frame
 					6'd4: begin
-						if (exfmt == 2'd2) begin A[7] <= A[7] - 32'd4; eph <= 6'd5; bus(1'b1, 2'd2, A[7] - 32'd4, PPC, ST_EXC); end
-						else begin A[7] <= A[7] - 32'd2; eph <= 6'd6; bus(1'b1, 2'd1, A[7] - 32'd2, {16'd0, 4'h0, 2'b00, exv, 2'b00}, ST_EXC); end
+						if (exfmt == 2'd2) begin rw({1'b1, 3'(7)}, A[7] - 32'd4); eph <= 6'd5; bus(1'b1, 2'd2, A[7] - 32'd4, PPC, ST_EXC); end
+						else begin rw({1'b1, 3'(7)}, A[7] - 32'd2); eph <= 6'd6; bus(1'b1, 2'd1, A[7] - 32'd2, {16'd0, 4'h0, 2'b00, exv, 2'b00}, ST_EXC); end
 					end
-					6'd5: begin A[7] <= A[7] - 32'd2; eph <= 6'd6; bus(1'b1, 2'd1, A[7] - 32'd2, {16'd0, 4'h2, 2'b00, exv, 2'b00}, ST_EXC); end
-					6'd6: begin A[7] <= A[7] - 32'd4; eph <= 6'd7; bus(1'b1, 2'd2, A[7] - 32'd4, expc, ST_EXC); end
-					6'd7: begin A[7] <= A[7] - 32'd2; eph <= exint ? 6'd9 : 6'd8; bus(1'b1, 2'd1, A[7] - 32'd2, {16'd0, exsr}, ST_EXC); end
+					6'd5: begin rw({1'b1, 3'(7)}, A[7] - 32'd2); eph <= 6'd6; bus(1'b1, 2'd1, A[7] - 32'd2, {16'd0, 4'h2, 2'b00, exv, 2'b00}, ST_EXC); end
+					6'd6: begin rw({1'b1, 3'(7)}, A[7] - 32'd4); eph <= 6'd7; bus(1'b1, 2'd2, A[7] - 32'd4, expc, ST_EXC); end
+					6'd7: begin rw({1'b1, 3'(7)}, A[7] - 32'd2); eph <= exint ? 6'd9 : 6'd8; bus(1'b1, 2'd1, A[7] - 32'd2, {16'd0, exsr}, ST_EXC); end
 					6'd8: begin eph <= 6'd10; bus(1'b0, 2'd2, VBR + {22'd0, exv, 2'b00}, 32'd0, ST_EXC); end
 					6'd9: begin PC <= rv; st <= ST_BOUND; end
 					default: begin PC <= bdat; st <= ST_BOUND; end
@@ -528,11 +489,38 @@ module cpu32 (
 			end
 
 			// ------------------------------------------------------------------------------------
+			ST_SHIFT: begin
+				if (shn == 6'd0) begin
+					if (shk == 2'd2) shc <= shx;
+					st <= ST_EXEC;
+				end else begin
+					logic m, o;
+					logic [31:0] hb, nv;
+					m = msb(sz, shv);
+					hb = szmask(sz) ^ (szmask(sz) >> 1);
+					nv = shv; o = 1'b0;
+					case ({shk, shl})
+						3'b001: begin o = m; nv = (shv << 1) & szmask(sz); if (msb(sz, nv) != m) sho <= 1'b1; shx <= o; end   // ASL
+						3'b011: begin o = m; nv = (shv << 1) & szmask(sz); shx <= o; end                                      // LSL
+						3'b000: begin o = shv[0]; nv = (shv >> 1) | (m ? hb : 32'd0); shx <= o; end                         // ASR
+						3'b010: begin o = shv[0]; nv = shv >> 1; shx <= o; end                                               // LSR
+						3'b101: begin o = m; nv = ((shv << 1) | {31'd0, shx}) & szmask(sz); shx <= o; end                    // ROXL
+						3'b100: begin o = shv[0]; nv = (shv >> 1) | (shx ? hb : 32'd0); shx <= o; end                       // ROXR
+						3'b111: begin nv = ((shv << 1) | {31'd0, m}) & szmask(sz); o = m; end                               // ROL
+						default: begin nv = (shv >> 1) | (shv[0] ? hb : 32'd0); o = shv[0]; end                              // ROR
+					endcase
+					shv <= nv; shc <= o; shn <= shn - 6'd1;
+				end
+			end
+
+			// ------------------------------------------------------------------------------------
 			ST_EXEC: begin
 				`include "cpu32_exec.svh"
 			end
 			default: st <= ST_HALT;
 			endcase
+			if (w1_en) begin if (w1_i[3]) A[w1_i[2:0]] <= w1_v; else D[w1_i[2:0]] <= w1_v; end
+			if (w2_en) begin if (w2_i[3]) A[w2_i[2:0]] <= w2_v; else D[w2_i[2:0]] <= w2_v; end
 		end
 	end
 endmodule

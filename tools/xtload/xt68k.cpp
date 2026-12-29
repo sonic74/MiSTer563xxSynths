@@ -21,7 +21,8 @@ static std::vector<uint64_t> pcCount(0x200000);
 static std::map<std::tuple<uint32_t, uint32_t, bool>, uint64_t> periph;	// (addr, size, write)
 static std::map<std::pair<int, int>, uint64_t> irqs;
 static std::map<std::string, uint64_t> regions;
-static bool g_dis = false;
+static bool g_dis = false; static m68ki_cpu_core* g_core;
+static std::vector<uint8_t> g_ramUse(0x200);
 static uint64_t nInstr;
 static void onInstr(m68ki_cpu_core*, unsigned int pc) { ++pcCount[pc & 0x1fffff]; ++nInstr; }
 static void onAccess(uint32_t a, uint32_t size, bool w, uint32_t v, bool imm)
@@ -29,7 +30,8 @@ static void onAccess(uint32_t a, uint32_t size, bool w, uint32_t v, bool imm)
 	if(g_dis) return;
 	a &= 0xffffff;
 	const char* r;
-	if(a < 0x20000) r = imm ? "RAM fetch" : w ? "RAM write" : "RAM read";
+	if(a < 0x20000) { r = imm ? "RAM fetch" : w ? "RAM write" : "RAM read"; g_ramUse[a >> 8] = 1;
+		static int nhi = 0; if(a >= 0x10000 && !imm && nhi++ < 30) printf("RAM %05x %c %d %08x pc %06x\n", a, w ? 'w' : 'r', size, v, g_core ? m68k_get_reg(g_core, M68K_REG_PPC) : 0); }
 	else if(a >= 0x100000 && a < 0x140000) r = imm ? "ROM fetch" : w ? "ROM/flash write" : "ROM read";
 	else if((a & 0xfffff) >= 0xff000) { periph[{a & 0xfffff, size, w}]++; r = "peripheral"; }
 	else if((a & 0xfffff) >= 0xfc000) { periph[{a & 0xfffff, size, w}]++; r = "HDI08 (fc000-fe007)"; }
@@ -46,7 +48,7 @@ int main(int n, char** v)
 	mc68k::g_accessHook = onAccess; mc68k::g_irqAckHook = onIrq;
 	auto* xt = new xt::Xt(rom, "mw2");
 	auto& uc = xt->getHardware()->getUC();
-	m68k_set_instr_hook_callback(uc.getCpuState(), onInstr);
+	m68k_set_instr_hook_callback(uc.getCpuState(), onInstr); g_core = uc.getCpuState();
 	while(!xt->isBootCompleted()) xt->process(64);
 	std::vector<uint8_t> rx;
 	auto run = [&](double sec) { const int N = std::max(1, int(sec * 40000 / 64)); for(int k = 0; k < N; ++k) { xt->process(64); std::vector<uint8_t> m; xt->receiveMidi(m); rx.insert(rx.end(), m.begin(), m.end()); } };
@@ -79,6 +81,7 @@ int main(int n, char** v)
 	for(auto& [k, c] : mn) fprintf(q, "%-10s %llu\n", k.c_str(), (unsigned long long)c);
 	fprintf(q, "== mnemonic + operand classes (# = number, n = register number), example\n");
 	for(auto& [k, c] : mnFull) fprintf(q, "%-40s %10llu  %s\n", k.c_str(), (unsigned long long)c, example[k].c_str());
+	fprintf(q, "== RAM pages of 256 bytes used:"); { int lo = -1; for(int i = 0; i <= 0x200; ++i) { const bool u = i < 0x200 && g_ramUse[i]; if(u && lo < 0) lo = i; if(!u && lo >= 0) { fprintf(q, " %05x-%05x", lo << 8, (i << 8) - 1); lo = -1; } } } fprintf(q, "\n");
 	fprintf(q, "== regions\n"); for(auto& [k, c] : regions) fprintf(q, "%-24s %llu\n", k.c_str(), (unsigned long long)c);
 	fprintf(q, "== peripheral accesses (address, size, r/w, count)\n"); for(auto& [k, c] : periph) fprintf(q, "%05x %u %c %llu\n", std::get<0>(k), std::get<1>(k), std::get<2>(k) ? 'w' : 'r', (unsigned long long)c);
 	fprintf(q, "== interrupts (level, vector, count)\n"); for(auto& [k, c] : irqs) fprintf(q, "%d %02x %llu\n", k.first, k.second, (unsigned long long)c);

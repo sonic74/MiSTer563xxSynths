@@ -1,11 +1,11 @@
 // cpu32: execution of one instruction, included in the ST_EXEC state of cpu32.sv. ph is the step, 63 = finish after a write.
 // Each step either finishes (st <= ST_BOUND), goes on with the next step or calls the address engine (ea) / a bus access, which
 // come back to ST_EXEC.
-`define OPV ((eak == 2'd2) ? bdat : eaval(eak, ear, eaa, 32'd0))
+`define OPV opv
 `define RD(s, p) begin ph <= p; if (eak == 2'd2) bus(1'b0, s, eaa, 32'd0, ST_EXEC); end
 `define FIN st <= ST_BOUND
-`define WEA(s, v) begin if (eak == 2'd0) begin D[ear] <= merge(s, D[ear], v); st <= ST_BOUND; end \
-	else if (eak == 2'd1) begin A[ear] <= (v); st <= ST_BOUND; end \
+`define WEA(s, v) begin if (eak == 2'd0) begin rw({1'b0, 3'(ear)}, merge(s, D[ear], v)); st <= ST_BOUND; end \
+	else if (eak == 2'd1) begin rw({1'b1, 3'(ear)}, (v)); st <= ST_BOUND; end \
 	else begin ph <= 6'd63; bus(1'b1, s, eaa, (v) & szmask(s), ST_EXEC); end end
 `define PRIV if (!S) begin exception(8'd8, 2'd1); end else
 
@@ -38,9 +38,9 @@ else case (op)
 	OP_MOVEA: case (ph)
 		6'd0: begin sz <= IR[13:12] == 2'd3 ? 2'd1 : 2'd2; ea(IR[5:3], IR[2:0], IR[13:12] == 2'd3 ? 2'd1 : 2'd2, 6'd1); end
 		6'd1: `RD(sz, 6'd2)
-		default: begin A[IR[11:9]] <= sz == 2'd1 ? sext(2'd1, `OPV) : `OPV; `FIN; end
+		default: begin rw({1'b1, 3'(IR[11:9])}, sz == 2'd1 ? sext(2'd1, `OPV) : `OPV); `FIN; end
 	endcase
-	OP_MOVEQ: begin D[IR[11:9]] <= {{24{IR[7]}}, IR[7:0]}; N <= IR[7]; Z <= IR[7:0] == 8'd0; V <= 1'b0; C <= 1'b0; `FIN; end
+	OP_MOVEQ: begin rw({1'b0, 3'(IR[11:9])}, {{24{IR[7]}}, IR[7:0]}); N <= IR[7]; Z <= IR[7:0] == 8'd0; V <= 1'b0; C <= 1'b0; `FIN; end
 
 	//------------------------------------------------------------------------------------------------
 	// OR, SUB, CMP / EOR, AND, ADD with a data register
@@ -65,7 +65,7 @@ else case (op)
 			else begin r = as[36:5]; {N, Z, V, C} <= as[3:0]; if (!cmp) X <= as[4]; end
 			if (cmp) `FIN;
 			else if (IR[8]) `WEA(sz, r)
-			else begin D[IR[11:9]] <= merge(sz, D[IR[11:9]], r); `FIN; end
+			else begin rw({1'b0, 3'(IR[11:9])}, merge(sz, D[IR[11:9]], r)); `FIN; end
 		end
 	endcase
 	// ADDA, SUBA, CMPA
@@ -78,8 +78,8 @@ else case (op)
 			s_ = sext(sz, `OPV);
 			as = addsub(2'd1, 2'd2, s_, A[IR[11:9]], 1'b0, 1'b0);
 			case (IR[15:12])
-				4'h9: A[IR[11:9]] <= A[IR[11:9]] - s_;
-				4'hd: A[IR[11:9]] <= A[IR[11:9]] + s_;
+				4'h9: rw({1'b1, 3'(IR[11:9])}, A[IR[11:9]] - s_);
+				4'hd: rw({1'b1, 3'(IR[11:9])}, A[IR[11:9]] + s_);
 				default: {N, Z, V, C} <= as[3:0];
 			endcase
 			`FIN;
@@ -137,7 +137,7 @@ else case (op)
 			logic [31:0] q;
 			logic [36:0] as;
 			q = {28'd0, IR[11:9] == 3'd0, IR[11:9]};
-			if (eak == 2'd1) begin A[ear] <= IR[8] ? A[ear] - q : A[ear] + q; `FIN; end
+			if (eak == 2'd1) begin rw({1'b1, 3'(ear)}, IR[8] ? A[ear] - q : A[ear] + q); `FIN; end
 			else begin as = addsub({1'b0, IR[8]}, sz, q, `OPV, 1'b0, 1'b0); {X, N, Z, V, C} <= as[4:0]; `WEA(sz, as[36:5]) end
 		end
 	endcase
@@ -151,7 +151,7 @@ else case (op)
 			else begin
 				logic [15:0] c;
 				c = D[IR[2:0]][15:0] - 16'd1;
-				D[IR[2:0]][15:0] <= c;
+				rw({1'b0, 3'(IR[2:0])}, {D[IR[2:0]][31:16], c});
 				if (c != 16'hffff) begin ph <= 6'd1; fetch(2'd1, ST_EXEC); end
 				else begin PC <= PC + 32'd2; `FIN; end
 			end
@@ -172,7 +172,7 @@ else case (op)
 		end
 		6'd1: begin rv <= IR[7:0] == 8'h00 ? {{16{bdat[15]}}, bdat[15:0]} : bdat; ph <= 6'd2; end
 		6'd2: begin
-			if (IR[11:8] == 4'h1) begin A[7] <= A[7] - 32'd4; ph <= 6'd3; bus(1'b1, 2'd2, A[7] - 32'd4, PC, ST_EXEC); end
+			if (IR[11:8] == 4'h1) begin rw({1'b1, 3'(7)}, A[7] - 32'd4); ph <= 6'd3; bus(1'b1, 2'd2, A[7] - 32'd4, PC, ST_EXEC); end
 			else begin if (IR[11:8] == 4'h0 || ccok) PC <= PPC + 32'd2 + rv; `FIN; end
 		end
 		default: begin PC <= PPC + 32'd2 + rv; `FIN; end
@@ -183,43 +183,43 @@ else case (op)
 	endcase
 	OP_JSR: case (ph)
 		6'd0: ea(IR[5:3], IR[2:0], 2'd2, 6'd1);
-		6'd1: begin rv <= eaa; A[7] <= A[7] - 32'd4; ph <= 6'd2; bus(1'b1, 2'd2, A[7] - 32'd4, PC, ST_EXEC); end
+		6'd1: begin rv <= eaa; rw({1'b1, 3'(7)}, A[7] - 32'd4); ph <= 6'd2; bus(1'b1, 2'd2, A[7] - 32'd4, PC, ST_EXEC); end
 		default: begin PC <= rv; `FIN; end
 	endcase
 	OP_LEA: case (ph)
 		6'd0: ea(IR[5:3], IR[2:0], 2'd2, 6'd1);
-		default: begin A[IR[11:9]] <= eaa; `FIN; end
+		default: begin rw({1'b1, 3'(IR[11:9])}, eaa); `FIN; end
 	endcase
 	OP_PEA: case (ph)
 		6'd0: ea(IR[5:3], IR[2:0], 2'd2, 6'd1);
-		default: begin A[7] <= A[7] - 32'd4; ph <= 6'd63; bus(1'b1, 2'd2, A[7] - 32'd4, eaa, ST_EXEC); end
+		default: begin rw({1'b1, 3'(7)}, A[7] - 32'd4); ph <= 6'd63; bus(1'b1, 2'd2, A[7] - 32'd4, eaa, ST_EXEC); end
 	endcase
 	OP_RTS: case (ph)
-		6'd0: begin A[7] <= A[7] + 32'd4; ph <= 6'd1; bus(1'b0, 2'd2, A[7], 32'd0, ST_EXEC); end
+		6'd0: begin rw({1'b1, 3'(7)}, A[7] + 32'd4); ph <= 6'd1; bus(1'b0, 2'd2, A[7], 32'd0, ST_EXEC); end
 		default: begin PC <= bdat; `FIN; end
 	endcase
 	OP_RTR: case (ph)
-		6'd0: begin A[7] <= A[7] + 32'd2; ph <= 6'd1; bus(1'b0, 2'd1, A[7], 32'd0, ST_EXEC); end
-		6'd1: begin {X, N, Z, V, C} <= bdat[4:0]; A[7] <= A[7] + 32'd4; ph <= 6'd2; bus(1'b0, 2'd2, A[7], 32'd0, ST_EXEC); end
+		6'd0: begin rw({1'b1, 3'(7)}, A[7] + 32'd2); ph <= 6'd1; bus(1'b0, 2'd1, A[7], 32'd0, ST_EXEC); end
+		6'd1: begin {X, N, Z, V, C} <= bdat[4:0]; rw({1'b1, 3'(7)}, A[7] + 32'd4); ph <= 6'd2; bus(1'b0, 2'd2, A[7], 32'd0, ST_EXEC); end
 		default: begin PC <= bdat; `FIN; end
 	endcase
 	OP_RTD: case (ph)
-		6'd0: begin A[7] <= A[7] + 32'd4; ph <= 6'd1; bus(1'b0, 2'd2, A[7], 32'd0, ST_EXEC); end
+		6'd0: begin rw({1'b1, 3'(7)}, A[7] + 32'd4); ph <= 6'd1; bus(1'b0, 2'd2, A[7], 32'd0, ST_EXEC); end
 		6'd1: begin rv <= bdat; ph <= 6'd2; fetch(2'd1, ST_EXEC); end
-		default: begin A[7] <= A[7] + {{16{bdat[15]}}, bdat[15:0]}; PC <= rv; `FIN; end
+		default: begin rw({1'b1, 3'(7)}, A[7] + {{16{bdat[15]}}, bdat[15:0]}); PC <= rv; `FIN; end
 	endcase
 	OP_RTE: `PRIV case (ph)
 		6'd0: begin ph <= 6'd1; bus(1'b0, 2'd1, A[7] + 32'd6, 32'd0, ST_EXEC); end
 		6'd1: begin
 			msk[3:0] <= bdat[15:12];
 			if (bdat[15:12] > 4'd2) exception(8'd14, 2'd0);
-			else begin A[7] <= A[7] + 32'd2; ph <= 6'd2; bus(1'b0, 2'd1, A[7], 32'd0, ST_EXEC); end
+			else begin rw({1'b1, 3'(7)}, A[7] + 32'd2); ph <= 6'd2; bus(1'b0, 2'd1, A[7], 32'd0, ST_EXEC); end
 		end
 		6'd2: begin
 			if (msk[3:0] == 4'd1) begin
 				// throwaway frame: SR without interrupt check, then the next frame
-				A[7] <= A[7] + 32'd6; {T1, T0, S, M} <= bdat[15:12]; IM <= bdat[10:8]; {X, N, Z, V, C} <= bdat[4:0]; ph <= 6'd0;
-			end else begin rv <= bdat; A[7] <= A[7] + 32'd4; ph <= 6'd3; bus(1'b0, 2'd2, A[7], 32'd0, ST_EXEC); end
+				rw({1'b1, 3'(7)}, A[7] + 32'd6); {T1, T0, S, M} <= bdat[15:12]; IM <= bdat[10:8]; {X, N, Z, V, C} <= bdat[4:0]; ph <= 6'd0;
+			end else begin rv <= bdat; rw({1'b1, 3'(7)}, A[7] + 32'd4); ph <= 6'd3; bus(1'b0, 2'd2, A[7], 32'd0, ST_EXEC); end
 		end
 		default: begin
 			logic [31:0] na;
@@ -228,24 +228,24 @@ else case (op)
 			ns = rv[15:0] & 16'hf71f;
 			PC <= bdat;
 			{T1, T0, S, M} <= ns[15:12]; IM <= ns[10:8]; {X, N, Z, V, C} <= ns[4:0];
-			if (!ns[13]) begin A[7] <= osp; osp <= na; end else A[7] <= na;
+			if (!ns[13]) begin rw({1'b1, 3'(7)}, osp); osp <= na; end else rw({1'b1, 3'(7)}, na);
 			`FIN;
 		end
 	endcase
 	OP_LINK: case (ph)
-		6'd0: begin A[7] <= A[7] - 32'd4; ph <= 6'd1; bus(1'b1, 2'd2, A[7] - 32'd4, IR[2:0] == 3'd7 ? A[7] - 32'd4 : A[IR[2:0]], ST_EXEC); end
+		6'd0: begin rw({1'b1, 3'(7)}, A[7] - 32'd4); ph <= 6'd1; bus(1'b1, 2'd2, A[7] - 32'd4, IR[2:0] == 3'd7 ? A[7] - 32'd4 : A[IR[2:0]], ST_EXEC); end
 		6'd1: begin ph <= 6'd2; fetch(IR[11:8] == 4'h8 ? 2'd2 : 2'd1, ST_EXEC); end
 		default: begin
-			A[IR[2:0]] <= A[7];
-			A[7] <= A[7] + (IR[11:8] == 4'h8 ? bdat : {{16{bdat[15]}}, bdat[15:0]});
+			rw({1'b1, 3'(IR[2:0])}, A[7]);
+			rw({1'b1, 3'(7)}, A[7] + (IR[11:8] == 4'h8 ? bdat : {{16{bdat[15]}}, bdat[15:0]}));
 			`FIN;
 		end
 	endcase
 	OP_UNLK: case (ph)
 		6'd0: begin ph <= 6'd1; bus(1'b0, 2'd2, A[IR[2:0]], 32'd0, ST_EXEC); end
 		default: begin
-			if (IR[2:0] == 3'd7) A[7] <= bdat;
-			else begin A[7] <= A[IR[2:0]] + 32'd4; A[IR[2:0]] <= bdat; end
+			if (IR[2:0] == 3'd7) rw({1'b1, 3'(7)}, bdat);
+			else begin rw({1'b1, 3'(7)}, A[IR[2:0]] + 32'd4); rw({1'b1, 3'(IR[2:0])}, bdat); end
 			`FIN;
 		end
 	endcase
@@ -263,7 +263,7 @@ else case (op)
 			logic [31:0] b;
 			b = IR[6] ? 32'd4 : 32'd2;
 			if (mi == 5'd16) begin
-				if (IR[5:3] == 3'd3 || IR[5:3] == 3'd4) A[IR[2:0]] <= dea;
+				if (IR[5:3] == 3'd3 || IR[5:3] == 3'd4) rw({1'b1, 3'(IR[2:0])}, dea);
 				`FIN;
 			end else if (!msk[mi[3:0]]) mi <= mi + 5'd1;
 			else begin
@@ -282,7 +282,7 @@ else case (op)
 		default: begin
 			logic [3:0] r;
 			r = mi[3:0] - 4'd1;
-			if (r[3]) A[r[2:0]] <= sext(sz, bdat); else D[r[2:0]] <= sext(sz, bdat);
+			if (r[3]) rw({1'b1, 3'(r[2:0])}, sext(sz, bdat)); else rw({1'b0, 3'(r[2:0])}, sext(sz, bdat));
 			ph <= 6'd3;
 		end
 	endcase
@@ -293,7 +293,7 @@ else case (op)
 			logic [4:0] cnt;
 			cnt = IR[6] ? 5'd4 : 5'd2;
 			if (mi == cnt) begin
-				if (!IR[7]) D[IR[11:9]] <= IR[6] ? rv : {D[IR[11:9]][31:16], rv[15:0]};
+				if (!IR[7]) rw({1'b0, 3'(IR[11:9])}, IR[6] ? rv : {D[IR[11:9]][31:16], rv[15:0]});
 				`FIN;
 			end else if (IR[7]) begin
 				mi <= mi + 5'd1;
@@ -331,23 +331,23 @@ else case (op)
 	OP_SWAP: begin
 		logic [31:0] r;
 		r = {D[IR[2:0]][15:0], D[IR[2:0]][31:16]};
-		D[IR[2:0]] <= r; setnz(2'd2, r); V <= 1'b0; C <= 1'b0; `FIN;
+		rw({1'b0, 3'(IR[2:0])}, r); setnz(2'd2, r); V <= 1'b0; C <= 1'b0; `FIN;
 	end
 	OP_EXT: begin
 		logic [31:0] d;
 		d = D[IR[2:0]];
 		case (IR[8:6])
-			3'd2: begin D[IR[2:0]] <= {d[31:16], {8{d[7]}}, d[7:0]}; N <= d[7]; Z <= d[7:0] == 8'd0; end
-			3'd3: begin D[IR[2:0]] <= {{16{d[15]}}, d[15:0]}; N <= d[15]; Z <= d[15:0] == 16'd0; end
-			default: begin D[IR[2:0]] <= {{24{d[7]}}, d[7:0]}; N <= d[7]; Z <= d[7:0] == 8'd0; end
+			3'd2: begin rw({1'b0, 3'(IR[2:0])}, {d[31:16], {8{d[7]}}, d[7:0]}); N <= d[7]; Z <= d[7:0] == 8'd0; end
+			3'd3: begin rw({1'b0, 3'(IR[2:0])}, {{16{d[15]}}, d[15:0]}); N <= d[15]; Z <= d[15:0] == 16'd0; end
+			default: begin rw({1'b0, 3'(IR[2:0])}, {{24{d[7]}}, d[7:0]}); N <= d[7]; Z <= d[7:0] == 8'd0; end
 		endcase
 		V <= 1'b0; C <= 1'b0; `FIN;
 	end
 	OP_EXG: begin
 		case (IR[7:3])
-			5'b01000: begin D[IR[11:9]] <= D[IR[2:0]]; D[IR[2:0]] <= D[IR[11:9]]; end
-			5'b01001: begin A[IR[11:9]] <= A[IR[2:0]]; A[IR[2:0]] <= A[IR[11:9]]; end
-			default:  begin D[IR[11:9]] <= A[IR[2:0]]; A[IR[2:0]] <= D[IR[11:9]]; end
+			5'b01000: begin rw({1'b0, 3'(IR[11:9])}, D[IR[2:0]]); rw({1'b0, 3'(IR[2:0])}, D[IR[11:9]]); end
+			5'b01001: begin rw({1'b1, 3'(IR[11:9])}, A[IR[2:0]]); rw({1'b1, 3'(IR[2:0])}, A[IR[11:9]]); end
+			default:  begin rw({1'b0, 3'(IR[11:9])}, A[IR[2:0]]); rw({1'b1, 3'(IR[2:0])}, D[IR[11:9]]); end
 		endcase
 		`FIN;
 	end
@@ -362,12 +362,12 @@ else case (op)
 			6'd0: begin
 				logic [31:0] a;
 				a = A[IR[2:0]] - (IR[2:0] == 3'd7 ? 32'd2 : 32'd1);
-				A[IR[2:0]] <= a; ph <= 6'd1; bus(1'b0, 2'd0, a, 32'd0, ST_EXEC);
+				rw({1'b1, 3'(IR[2:0])}, a); ph <= 6'd1; bus(1'b0, 2'd0, a, 32'd0, ST_EXEC);
 			end
 			6'd1: begin
 				logic [31:0] a;
 				a = A[IR[11:9]] - (IR[11:9] == 3'd7 ? 32'd2 : 32'd1);
-				sv <= bdat; A[IR[11:9]] <= a; dea <= a; ph <= 6'd2; bus(1'b0, 2'd0, a, 32'd0, ST_EXEC);
+				sv <= bdat; rw({1'b1, 3'(IR[11:9])}, a); dea <= a; ph <= 6'd2; bus(1'b0, 2'd0, a, 32'd0, ST_EXEC);
 			end
 			6'd2: begin dv <= bdat; ph <= 6'd10; end
 			default: ;
@@ -413,7 +413,7 @@ else case (op)
 				V <= vv[7] & res[7];
 				N <= res[7];
 				if (res[7:0] != 8'd0) Z <= 1'b0;
-				if (!IR[3]) begin D[IR[11:9]] <= {D[IR[11:9]][31:8], res[7:0]}; `FIN; end
+				if (!IR[3]) begin rw({1'b0, 3'(IR[11:9])}, {D[IR[11:9]][31:8], res[7:0]}); `FIN; end
 				else begin ph <= 6'd63; bus(1'b1, 2'd0, dea, res & 32'hff, ST_EXEC); end
 			end
 		end
@@ -428,12 +428,12 @@ else case (op)
 			6'd0: begin
 				logic [31:0] a;
 				a = A[IR[2:0]] - ((IR[2:0] == 3'd7 && IR[7:6] == 2'd0) ? 32'd2 : b);
-				A[IR[2:0]] <= a; ph <= 6'd1; bus(1'b0, IR[7:6], a, 32'd0, ST_EXEC);
+				rw({1'b1, 3'(IR[2:0])}, a); ph <= 6'd1; bus(1'b0, IR[7:6], a, 32'd0, ST_EXEC);
 			end
 			6'd1: begin
 				logic [31:0] a;
 				a = A[IR[11:9]] - ((IR[11:9] == 3'd7 && IR[7:6] == 2'd0) ? 32'd2 : b);
-				sv <= bdat; A[IR[11:9]] <= a; dea <= a; ph <= 6'd2; bus(1'b0, IR[7:6], a, 32'd0, ST_EXEC);
+				sv <= bdat; rw({1'b1, 3'(IR[11:9])}, a); dea <= a; ph <= 6'd2; bus(1'b0, IR[7:6], a, 32'd0, ST_EXEC);
 			end
 			6'd2: begin dv <= bdat; ph <= 6'd10; end
 			default: ;
@@ -442,7 +442,7 @@ else case (op)
 			logic [36:0] as;
 			as = addsub(IR[15:12] == 4'h9 ? 2'd3 : 2'd2, sz, sv, dv, X, Z);
 			{X, N, Z, V, C} <= as[4:0];
-			if (!IR[3]) begin D[IR[11:9]] <= merge(sz, D[IR[11:9]], as[36:5]); `FIN; end
+			if (!IR[3]) begin rw({1'b0, 3'(IR[11:9])}, merge(sz, D[IR[11:9]], as[36:5])); `FIN; end
 			else begin ph <= 6'd63; bus(1'b1, sz, dea, as[36:5], ST_EXEC); end
 		end
 	end
@@ -450,12 +450,12 @@ else case (op)
 		6'd0: begin
 			logic [31:0] b;
 			b = IR[7:6] == 2'd2 ? 32'd4 : IR[7:6] == 2'd1 ? 32'd2 : ((IR[2:0] == 3'd7) ? 32'd2 : 32'd1);
-			sz <= IR[7:6]; A[IR[2:0]] <= A[IR[2:0]] + b; ph <= 6'd1; bus(1'b0, IR[7:6], A[IR[2:0]], 32'd0, ST_EXEC);
+			sz <= IR[7:6]; rw({1'b1, 3'(IR[2:0])}, A[IR[2:0]] + b); ph <= 6'd1; bus(1'b0, IR[7:6], A[IR[2:0]], 32'd0, ST_EXEC);
 		end
 		6'd1: begin
 			logic [31:0] b;
 			b = sz == 2'd2 ? 32'd4 : sz == 2'd1 ? 32'd2 : ((IR[11:9] == 3'd7) ? 32'd2 : 32'd1);
-			sv <= bdat; A[IR[11:9]] <= A[IR[11:9]] + b; ph <= 6'd2; bus(1'b0, sz, A[IR[11:9]], 32'd0, ST_EXEC);
+			sv <= bdat; rw({1'b1, 3'(IR[11:9])}, A[IR[11:9]] + b); ph <= 6'd2; bus(1'b0, sz, A[IR[11:9]], 32'd0, ST_EXEC);
 		end
 		default: begin
 			logic [36:0] as;
@@ -472,7 +472,7 @@ else case (op)
 			v = `OPV; d = D[IR[11:9]];
 			if (IR[8]) r = $signed({{16{v[15]}}, v[15:0]}) * $signed({{16{d[15]}}, d[15:0]});
 			else r = {16'd0, v[15:0]} * {16'd0, d[15:0]};
-			D[IR[11:9]] <= r; setnz(2'd2, r); V <= 1'b0; C <= 1'b0; `FIN;
+			rw({1'b0, 3'(IR[11:9])}, r); setnz(2'd2, r); V <= 1'b0; C <= 1'b0; `FIN;
 		end
 	endcase
 	OP_DIVW: case (ph)
@@ -483,7 +483,7 @@ else case (op)
 			s_ = `OPV;
 			if (s_ == 16'd0) exception(8'd5, 2'd2);
 			else if (IR[8] && D[IR[11:9]] == 32'h80000000 && s_ == 16'hffff) begin
-				Z <= 1'b1; N <= 1'b0; V <= 1'b0; C <= 1'b0; D[IR[11:9]] <= 32'd0; `FIN;
+				Z <= 1'b1; N <= 1'b0; V <= 1'b0; C <= 1'b0; rw({1'b0, 3'(IR[11:9])}, 32'd0); `FIN;
 			end else divgo(IR[8] ? {{32{D[IR[11:9]][31]}}, D[IR[11:9]]} : {32'd0, D[IR[11:9]]},
 			               IR[8] ? {{16{s_[15]}}, s_} : {16'd0, s_}, IR[8], 6'd3);
 		end
@@ -491,7 +491,7 @@ else case (op)
 			logic [31:0] q;
 			q = dq[31:0];
 			if (IR[8] ? (q != {{16{q[15]}}, q[15:0]}) : (dq[63:16] != 48'd0)) V <= 1'b1;
-			else begin D[IR[11:9]] <= {dr[15:0], q[15:0]}; Z <= q == 32'd0; N <= q[15]; V <= 1'b0; C <= 1'b0; end
+			else begin rw({1'b0, 3'(IR[11:9])}, {dr[15:0], q[15:0]}); Z <= q == 32'd0; N <= q[15]; V <= 1'b0; C <= 1'b0; end
 			`FIN;
 		end
 	endcase
@@ -511,10 +511,10 @@ else case (op)
 			if (!EXT[10]) begin
 				Z <= prod[31:0] == 32'd0; N <= prod[31];
 				V <= EXT[11] ? (prod[63:32] != {32{prod[31]}}) : (prod[63:32] != 32'd0);
-				D[EXT[14:12]] <= prod[31:0];
+				rw({1'b0, 3'(EXT[14:12])}, prod[31:0]);
 			end else begin
 				Z <= (prod[31:0] | prod[63:32]) == 32'd0; N <= prod[63]; V <= 1'b0;
-				D[EXT[2:0]] <= prod[63:32]; D[EXT[14:12]] <= prod[31:0];
+				rw({1'b0, 3'(EXT[2:0])}, prod[63:32]); rw({1'b0, 3'(EXT[14:12])}, prod[31:0]);
 			end
 			`FIN;
 		end
@@ -531,7 +531,7 @@ else case (op)
 		default: begin
 			if (EXT[10] && (EXT[11] ? (dq[63:32] != {32{dq[31]}}) : (dq[63:32] != 32'd0))) V <= 1'b1;
 			else begin
-				D[EXT[2:0]] <= dr; D[EXT[14:12]] <= dq[31:0];
+				rw({1'b0, 3'(EXT[2:0])}, dr); rw({1'b0, 3'(EXT[14:12])}, dq[31:0]);
 				N <= dq[31]; Z <= dq[31:0] == 32'd0; V <= 1'b0; C <= 1'b0;
 			end
 			`FIN;
@@ -592,33 +592,33 @@ else case (op)
 	endcase
 
 	//------------------------------------------------------------------------------------------------
-	OP_SHR: begin
-		logic [5:0] cnt;
-		logic [34:0] r;
-		cnt = IR[5] ? D[IR[11:9]][5:0] : {2'd0, IR[11:9] == 3'd0, IR[11:9]};
-		r = shift({1'b0, IR[4:3]}, IR[8], IR[7:6], D[IR[2:0]], cnt, X);
-		D[IR[2:0]] <= merge(IR[7:6], D[IR[2:0]], r[34:3]);
-		setnz(IR[7:6], r[34:3]);
-		case (IR[4:3])
-			2'd0, 2'd1: begin if (cnt != 6'd0) X <= r[2]; C <= cnt != 6'd0 && r[1]; V <= IR[4:3] == 2'd0 && r[0]; end
-			2'd2: begin X <= r[2]; C <= r[1]; V <= 1'b0; end
-			default: begin C <= cnt != 6'd0 && r[1]; V <= 1'b0; end
-		endcase
-		`FIN;
-	end
+	OP_SHR: case (ph)
+		6'd0: shstart(IR[4:3], IR[8], IR[7:6], D[IR[2:0]], IR[5] ? D[IR[11:9]][5:0] : {2'd0, IR[11:9] == 3'd0, IR[11:9]}, 6'd1);
+		default: begin
+			logic nz;
+			nz = IR[5] ? D[IR[11:9]][5:0] != 6'd0 : 1'b1;
+			rw({1'b0, 3'(IR[2:0])}, merge(sz, D[IR[2:0]], shv));
+			setnz(sz, shv);
+			case (IR[4:3])
+				2'd0, 2'd1: begin if (nz) X <= shx; C <= nz && shc; V <= IR[4:3] == 2'd0 && sho; end
+				2'd2: begin X <= shx; C <= shc; V <= 1'b0; end
+				default: begin C <= nz && shc; V <= 1'b0; end
+			endcase
+			`FIN;
+		end
+	endcase
 	OP_SHM: case (ph)
 		6'd0: ea(IR[5:3], IR[2:0], 2'd1, 6'd1);
 		6'd1: `RD(2'd1, 6'd2)
+		6'd2: shstart(IR[10:9], IR[8], 2'd1, `OPV, 6'd1, 6'd3);
 		default: begin
-			logic [34:0] r;
-			r = shift({1'b0, IR[10:9]}, IR[8], 2'd1, `OPV, 6'd1, X);
-			setnz(2'd1, r[34:3]);
+			setnz(2'd1, shv);
 			case (IR[10:9])
-				2'd0, 2'd1: begin X <= r[2]; C <= r[1]; V <= IR[10:9] == 2'd0 && r[0]; end
-				2'd2: begin X <= r[2]; C <= r[1]; V <= 1'b0; end
-				default: begin C <= r[1]; V <= 1'b0; end
+				2'd0, 2'd1: begin X <= shx; C <= shc; V <= IR[10:9] == 2'd0 && sho; end
+				2'd2: begin X <= shx; C <= shc; V <= 1'b0; end
+				default: begin C <= shc; V <= 1'b0; end
 			endcase
-			`WEA(2'd1, r[34:3])
+			`WEA(2'd1, shv)
 		end
 	endcase
 
@@ -642,7 +642,7 @@ else case (op)
 		default: begin setsr(16'(`OPV) & 16'hf71f); `FIN; end
 	endcase
 	OP_MOVEUSP: `PRIV begin
-		if (IR[3]) A[IR[2:0]] <= osp; else osp <= A[IR[2:0]];
+		if (IR[3]) rw({1'b1, 3'(IR[2:0])}, osp); else osp <= A[IR[2:0]];
 		`FIN;
 	end
 	OP_MOVEC: `PRIV case (ph)
@@ -661,7 +661,7 @@ else case (op)
 			endcase
 			if (!ok) exception(8'd4, 2'd1);
 			else if (!IR[0]) begin
-				if (bdat[15]) A[bdat[14:12]] <= v; else D[bdat[14:12]] <= v;
+				if (bdat[15]) rw({1'b1, 3'(bdat[14:12])}, v); else rw({1'b0, 3'(bdat[14:12])}, v);
 				`FIN;
 			end else begin
 				v = rget(bdat[15:12]);
@@ -684,7 +684,7 @@ else case (op)
 			else begin ph <= 6'd3; bus(1'b0, sz, eaa, 32'd0, ST_EXEC); end
 		end
 		default: begin
-			if (EXT[15]) A[EXT[14:12]] <= sext(sz, bdat); else D[EXT[14:12]] <= merge(sz, D[EXT[14:12]], bdat);
+			if (EXT[15]) rw({1'b1, 3'(EXT[14:12])}, sext(sz, bdat)); else rw({1'b0, 3'(EXT[14:12])}, merge(sz, D[EXT[14:12]], bdat));
 			`FIN;
 		end
 	endcase
@@ -734,8 +734,8 @@ else case (op)
 			if (!nr) res = ((a + 64'($signed(diff * {56'd0, fr}) >>> 8)) & m) | ({32'd0, dx} & ~m);
 			else res = (a << 8) + diff * {56'd0, fr};
 			if (!sg && nr && EXT[7:6] != 2'd2) res = res & m;
-			if (sg && !nr) D[EXT[14:12]] <= EXT[7:6] == 2'd0 ? {{24{res[7]}}, res[7:0]} : EXT[7:6] == 2'd1 ? {{16{res[15]}}, res[15:0]} : res[31:0];
-			else D[EXT[14:12]] <= res[31:0];
+			if (sg && !nr) rw({1'b0, 3'(EXT[14:12])}, EXT[7:6] == 2'd0 ? {{24{res[7]}}, res[7:0]} : EXT[7:6] == 2'd1 ? {{16{res[15]}}, res[15:0]} : res[31:0]);
+			else rw({1'b0, 3'(EXT[14:12])}, res[31:0]);
 			N <= EXT[7:6] == 2'd0 && res[7];
 			if (res == 64'd0) Z <= 1'b0;
 			C <= 1'b0;

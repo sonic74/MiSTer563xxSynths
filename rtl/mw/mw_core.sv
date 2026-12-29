@@ -82,13 +82,21 @@ module mw_core #(
 	wire is_hdi = pa[19:3] == 17'h1fc00;   // fe000-fe007
 	wire is_per = !is_ram && !is_rom && (pa[19:6] == 14'h3fe4 || pa[19:7] == 13'h1ff4 || pa[19:9] == 11'h7fe);
 
-	// RAM: two byte wide halves
-	logic [7:0] rh_q, rl_q;
+	// RAM: the firmware uses $0-$ffff and, at boot, a few bytes of code at $10000 (it reprograms the chip selects from there).
+	// 64 KB in two byte wide halves, $10000-$1ffff is a 256 byte block (repeating).
+	logic [7:0] rh_q, rl_q, xh_q, xl_q;
+	logic       hi_q;
 	wire ram_we = bus_req && busy && is_ram && bus_we && !wait_ram;
 	wire wh = ram_we && (cword || !ca[0]);
 	wire wl = ram_we && (cword || ca[0]);
-	ram_sdp #(.AW(16), .DW(8)) ramh (.clk, .we(wh), .wa(ca[16:1]), .wd(cword ? cwd[15:8] : cwd[7:0]), .re(1'b1), .ra(ca[16:1]), .q(rh_q));
-	ram_sdp #(.AW(16), .DW(8)) raml (.clk, .we(wl), .wa(ca[16:1]), .wd(cwd[7:0]), .re(1'b1), .ra(ca[16:1]), .q(rl_q));
+	ram_sdp #(.AW(15), .DW(8)) ramh (.clk, .we(wh && !ca[16]), .wa(ca[15:1]), .wd(cword ? cwd[15:8] : cwd[7:0]), .re(1'b1), .ra(ca[15:1]), .q(rh_q));
+	ram_sdp #(.AW(15), .DW(8)) raml (.clk, .we(wl && !ca[16]), .wa(ca[15:1]), .wd(cwd[7:0]), .re(1'b1), .ra(ca[15:1]), .q(rl_q));
+	logic [7:0] xh [128], xl [128];
+	always_ff @(posedge clk) begin
+		if (wh && ca[16]) xh[ca[7:1]] <= cword ? cwd[15:8] : cwd[7:0];
+		if (wl && ca[16]) xl[ca[7:1]] <= cwd[7:0];
+		xh_q <= xh[ca[7:1]]; xl_q <= xl[ca[7:1]]; hi_q <= ca[16];
+	end
 
 	// peripherals
 	logic [15:0] per_rd, hdi_rd;
@@ -101,7 +109,7 @@ module mw_core #(
 	logic        cyc_done;
 	always_comb begin
 		cyc_rd = 16'd0; cyc_done = 1'b0;
-		if (is_ram) begin cyc_done = wait_ram || bus_we; cyc_rd = cword ? {rh_q, rl_q} : {8'd0, ca[0] ? rl_q : rh_q}; end
+		if (is_ram) begin cyc_done = wait_ram || bus_we; cyc_rd = hi_q ? (cword ? {xh_q, xl_q} : {8'd0, ca[0] ? xl_q : xh_q}) : (cword ? {rh_q, rl_q} : {8'd0, ca[0] ? rl_q : rh_q}); end
 		else if (is_rom) begin cyc_done = bus_we || rom_ack; cyc_rd = cword ? rom_data : {8'd0, ca[0] ? rom_data[7:0] : rom_data[15:8]}; end
 		else if (is_hdi) begin cyc_done = 1'b1; cyc_rd = hdi_rd; end
 		else if (is_per) begin cyc_done = 1'b1; cyc_rd = per_rd; end

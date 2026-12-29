@@ -6,7 +6,7 @@
 module dsp56303_periph #(
 	parameter int HOST_FIFO_AW = 9,       // log2 depth of host FIFOs
 	parameter bit MW = 1'b0,              // Microwave II features
-	localparam int HRX_W = MW ? 26 : 25
+	parameter int HRX_W = MW ? 26 : 25        // derived, do not set
 )(
 	input  logic        clk,
 	input  logic        rst,

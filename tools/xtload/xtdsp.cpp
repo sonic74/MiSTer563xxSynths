@@ -107,6 +107,7 @@ int main(int n, char** v)
 	auto midi = [&](int x, int y, int z) { xt->sendMidiEvent(synthLib::SMidiEvent(synthLib::MidiEventSource::Host, x, y, z)); };
 	while(!xt->isBootCompleted()) xt->process(64);
 	auto sysex = [&](std::vector<uint8_t> x) { synthLib::SMidiEvent e(synthLib::MidiEventSource::Host); e.sysex.assign(x.begin(), x.end()); xt->sendMidiEvent(e); run(0.05); };
+	if(getenv("ONENOTE")) { run(4.2); midi(0x90, 60, 100); run(1.0); midi(0x80, 60, 0); run(0.5); fclose(au); fclose(g_host); printf("done\n"); fflush(stdout); _exit(0); }
 	// schedule: boot, a chord, controller sweeps, program changes, more notes
 	run(2.5);
 	if(getenv("MULTI"))
