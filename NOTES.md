@@ -137,3 +137,9 @@
   the parts), effects at $80000 (32K words, 24 bit). Fits into M10K. BCR: 1 wait state, not modelled by gearmulator. Needs a 68331 (128K RAM, 256K ROM).
 - DSP alone built for 82 MHz without changes: 75.1 - 77.9 MHz (4 seeds).
 - In gearmulator's memory hooks area 0 = P, 1 = X, 2 = Y.
+
+## Working rules
+- Compare with gearmulator bit by bit wherever possible. Say what was only simulated and what was confirmed on hardware.
+- Never publish firmware or data derived from it (.gitignore). No release if timing fails (build.sh). Commit after every working step.
+- MiSTer: do not disturb a running core without asking, write to the SD card only when necessary (sounds: only when the user saves).
+- Decided against: Virus B/C/TI for now, S/PDIF or own Linux audio, controller remapping, a 8051 with the original panel software. Next synth: docs/MICROWAVE.md
