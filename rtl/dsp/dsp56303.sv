@@ -55,7 +55,7 @@ module dsp56303 #(
 		.io_rspace, .io_raddr, .io_rdata, .io_rd, .io_wr, .io_space, .io_addr, .io_wdata,
 		.irq_pending, .irq_level, .irq_vector, .irq_ack, .irq_ack_vector,
 		.dbg_hold(1'b0), .dbg_retire, .dbg_retire_pc, .dbg_retire_int(), .dbg_retire_ir(), .dbg_unimpl,
-		.dbg_x1_io(), .dbg_x1_tag(), .dbg_x2_exec(), .dbg_x1_pc()
+		.dbg_x1_io(), .dbg_x1_tag(), .dbg_x2_exec(), .dbg_x1_pc(), .dbg_in_long()
 	);
 	dsp_mem mem (.*);
 
@@ -82,10 +82,11 @@ module dsp56303 #(
 		.clk, .rst, .ce,
 		.io_rspace, .io_raddr, .io_rd, .io_wr, .io_space, .io_addr, .io_wdata, .io_rdata,
 		.irq_pending, .irq_level, .irq_vector, .irq_ack, .irq_ack_vector,
-		.slot_tick(slot_tick), .timer_tick(timer_tick),
-		.audio_l, .audio_r, .audio_strobe, .audio_in_l(24'd0), .audio_in_r(24'd0),
+		.slot_tick(slot_tick), .slot_restart(), .timer_tick(timer_tick),
+		.audio_l, .audio_r, .audio_strobe, .audio_in_l(24'd0), .audio_in_r(24'd0), .audio4(),
+		.dma_rd(), .dma_wr(), .dma_space(), .dma_addr(), .dma_wdata(), .dma_ack(1'b0), .dma_rdata(24'd0),
 		.host_rx_wr, .host_rx_data, .host_rx_full, .host_rx_count, .host_tx_rd, .host_tx_data, .host_tx_empty,
-		.host_flags_out, .dbg_iprp(), .dbg_iprc()
+		.host_flags_out, .dbg_iprp(), .dbg_iprc(), .dbg_dsr0_ovr(1'b0), .dbg_dsr0_val(24'd0)
 	);
 
 endmodule

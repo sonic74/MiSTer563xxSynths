@@ -13,6 +13,7 @@ module cosim_top (
 	logic f_req, m_rdx, m_rdy, m_rdp, m_ready, m_selx, m_selp, s_x, s_y, s_p, s_ready;
 	logic [23:0] f_addr, f_data, m_xa, m_ya, m_pa, x_q, y_q, p_q, s_xa, s_ya, s_pa, s_xd, s_yd, s_pd;
 	logic s_xext, s_yext, s_pext;
+	logic dbg_in_long;
 	dsp56k_core core (.*);
 	dsp_mem mem (.*);
 endmodule

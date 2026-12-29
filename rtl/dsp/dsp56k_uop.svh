@@ -15,7 +15,7 @@ typedef enum logic [2:0] { B_ZERO, B_X, B_Y, B_R, B_IMMZ, B_IMMS, B_ONE } bsel_t
 // slow ALU operation
 typedef enum logic [4:0] {
 	SL_ADDL, SL_ADDR, SL_SUBL, SL_SUBR, SL_ADC, SL_SBC, SL_MAX, SL_MAXM, SL_CMPM, SL_ASL, SL_ASR, SL_LSL, SL_LSR,
-	SL_DIV, SL_NORM, SL_CMPU, SL_EXT, SL_EXTU, SL_DMAC
+	SL_DIV, SL_NORM, SL_CMPU, SL_EXT, SL_EXTU, SL_DMAC, SL_INS
 } sl_t;
 // eap source
 typedef enum logic [2:0] { P_EA, P_PCABS, P_ABS, P_SSH, P_EXT, P_PCEXT, P_PCR } psel_t;
@@ -416,6 +416,7 @@ function automatic uop_t decode(input logic [23:0] ir, input logic [23:0] ext, i
 				u.d = ir[0]; u.awe = 1'b1; u.fl = 2'd2; u.setc = 1'b1; end
 			OP_EXTRACT_COS2, OP_EXTRACT_S1S2: begin u.au = AU_SLOW; u.sl = SL_EXT; u.d = ir[0]; u.awe = 1'b1; u.fl = 2'd1; u.setc = 1'b1; end
 			OP_EXTRACTU_COS2, OP_EXTRACTU_S1S2: begin u.au = AU_SLOW; u.sl = SL_EXTU; u.d = ir[0]; u.awe = 1'b1; u.fl = 2'd1; u.setc = 1'b1; end
+			OP_INSERT_COS2, OP_INSERT_S1S2: begin u.au = AU_SLOW; u.sl = SL_INS; u.d = ir[0]; u.awe = 1'b1; u.fl = 2'd1; u.setc = 1'b1; end
 			OP_DIV: begin
 				u.au = AU_SLOW; u.sl = SL_DIV; u.d = ir[3]; u.awe = 1'b1; u.setc = 1'b1; u.bs = B_R;
 				u.br = {ir[4], ir[5]}; end

@@ -53,3 +53,28 @@ program changes, SysEx requests and multi mode (44 M instructions) and writes ou
   fx68k is a cycle exact 68000 only). **Decision: an own SystemVerilog core** (`rtl/cpu32`): 68000 instruction set plus the CPU32 additions above
   (TBL, EXTB, scaled/full-format index, TST An, and for safety the other CPU32 instructions), checked instruction by instruction against Musashi like the DSP.
   It needs no cycle accuracy: the firmware's timing comes from the GPT, the QSPI and the DSP. Licence: GPL 3 like the rest.
+
+### 3. DSP alone (done)
+`sim/run_mw_dsp.sh [seconds]` (needs the recording of tools/xtload/xtdsp, made if missing): rtl/mw/mw_dsp.sv (core with `MW_MAP`, rtl/mw/mw_dsp_mem.sv,
+dsp56303_periph with `MW`) replays the host port traffic of gearmulator and compares the four ESSI words of every frame (tools/cmp4.py) and the words sent back.
+- New in the RTL: DMA (the three-dimensional request-triggered word mode the firmware uses: ch0/1 X ring -> TX0/TX1, ch2 RX -> Y ring), host commands as in-band
+  FIFO entries (bit 25, taken before the words behind them, as the 68331 waits for them), ESSI TX1 and the "transmit enabled -> one slot at once" of gearmulator,
+  INSERT (was missing in the core), the Microwave memory map: shared X/Y from $20000, 128K words of RAM at $20000-$27fff and $80000-$97fff.
+- The DSP tests its RAM at boot (4 windows: $20000-$5ffff, $80000-$9ffff, $400000-$400fff, pseudo random pattern $789123 + n * $10305, result x:$12 sent to the
+  68331 by host command $86). Afterwards it uses only the RAM above, but reads test pattern words in multi mode. mw_dsp_mem answers the rest of the windows with
+  the pattern, so the test passes and the emulator's values come back. Everything else reads 0 as in gearmulator.
+- Exact replay: events are keyed to the number of calls of the sample routine $0100 and the instructions since (outside of interrupts and the wait loop);
+  the test bench holds the core (dbg_hold) at that instruction until the interrupt is taken. Messages are handled in the wait loop ($06ab), so the number of times
+  through it and the place of words arriving in it are steered too (reads of DMA DSR0 are replaced, dbg_dsr0_ovr).
+- Result (single mode, boot, chord, filter sweep, program changes, 4.2 s): all 78905 host events at their place, the 170 words back identical,
+  **162409 frames BIT-IDENTICAL** (62598 not silent). Where the steering ends the wait loop by force but the DMA has not moved on, the core is held at the
+  check, otherwise it overwrites the slot that is being sent.
+- Virus regression with the changed rtl/dsp: run_cosim 40M instructions 0 errors, run_core bit-identical, run_files all correct.
+
+### 4. CPU alone (done, continuing)
+rtl/cpu32/cpu32.sv + cpu32_exec.svh, own core. `sim/run_mw_cpu.sh [instructions] [seconds]`: gearmulator (Musashi) and the RTL core in lockstep in one program
+(sim/mw_cpu/mwcpu.cpp), registers compared at every instruction, every data access compared, interrupts given where Musashi took them.
+- Musashi details that matter: MOVE.L and MOVEM.L to -(An) write the low word first, then the high word (two word accesses); interrupt: vector read before the
+  frame, other exceptions after; 68020 frames (format 0 / 2); TBL with Musashi's flag bugs; LPSTOP is an illegal instruction there.
+- **60 M instructions identical** (35.5 M data accesses, 4448 interrupts; boot, notes, controllers, program changes, SysEx, multi mode). 9.8 clocks per
+  instruction without wait states (7.4 MIPS at 72 MHz).

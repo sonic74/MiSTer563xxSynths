@@ -14,7 +14,8 @@
 module dsp56k_core
 	import dsp56k_pkg::*;
 #(
-	parameter bit EMU_COMPAT = 1'b1   // 1: long interrupts block all interrupts until RTI (like gearmulator)
+	parameter bit EMU_COMPAT = 1'b1,  // 1: long interrupts block all interrupts until RTI (like gearmulator)
+	parameter bit MW_MAP = 1'b0       // memory map: 0 = Virus A (shared external memory $20000-$3ffff), 1 = Microwave II (shared X/Y from $20000 up)
 )(
 	input  logic        clk,
 	input  logic        rst,
@@ -64,7 +65,8 @@ module dsp56k_core
 	output logic [23:0] dbg_retire_ir,
 	output logic        dbg_unimpl,
 	output logic        dbg_x1_io, dbg_x1_tag, dbg_x2_exec,  // co-simulation: X1 needs peripheral data, X2 holds a counted instruction
-	output logic [23:0] dbg_x1_pc
+	output logic [23:0] dbg_x1_pc,
+	output logic        dbg_in_long             // a long interrupt runs (until its RTI)
 );
 
 `include "dsp56k_dec.svh"
@@ -330,8 +332,10 @@ module dsp56k_core
 	//==============================================================================================
 	// load after store: wait until the store has been written. X, Y and P are separate below $20000 and share the
 	// external memory above (bit 17).
+	// Microwave: everything from $20000 up is one memory for X and Y (P is not used there), compare all address bits
 	function automatic logic same(input logic v, input logic [23:0] st, input logic [23:0] ld, input logic space_eq);
-		same = v && (st[17:0] == ld[17:0]) && (space_eq || ld[17]);
+		if (MW_MAP) same = v && (st == ld) && (space_eq || ld[23:17] != 7'd0);
+		else        same = v && (st[17:0] == ld[17:0]) && (space_eq || ld[17]);
 	endfunction
 	function automatic logic st_hit(input logic v, input uop_t u, input logic [23:0] ax, input logic [23:0] ay, input logic [23:0] ap,
 	                               input logic [23:0] ld, input logic [1:0] sp_);
@@ -631,6 +635,10 @@ module dsp56k_core
 				sm_res = sm_h & sm_m; sm_c = 1'b0;
 				if (u2.sl == SL_EXT && sm_w != 6'd0 && sm_h[sm_w - 6'd1]) sm_res = sm_h | ~sm_m;
 			end
+			SL_INS: begin    // sl_d = destination, sl_s = field in the low bits
+				sm_m = (sm_w == 6'd0) ? 56'd0 : (sm_w >= 6'd56) ? 56'hffffffffffffff : ~(56'hffffffffffffff << sm_w);
+				sm_res = (sl_d & ~(sm_m << sm_n)) | ((sl_s & sm_m) << sm_n); sm_c = 1'b0;
+			end
 			default: begin // DMAC (sl_s = product)
 				sm_h = {{24{sl_d[55]}}, sl_d[55:24]};
 				sm_res = u2.sub ? sm_h - sl_s : sm_h + sl_s;
@@ -660,6 +668,7 @@ module dsp56k_core
 		case (u2.sl)
 			SL_ASL, SL_ASR: sl_s <= ((u2.ir[16:8] == 9'h01e) ? u2.ir[4] : u2.ir[7]) ? rb : ra;
 			SL_EXT, SL_EXTU: sl_s <= u2.ir[4] ? rb : ra;
+			SL_INS: sl_s <= {32'd0, (u2.ir[6:4] == 3'd2) ? ra[23:0] : (u2.ir[6:4] == 3'd3) ? rb[23:0] : sss24(u2.ir[6:4])};
 			default: sl_s <= bv;
 		endcase
 		case (u2.sl)
@@ -763,6 +772,7 @@ module dsp56k_core
 	assign dbg_x1_tag = u1.tag;
 	assign dbg_x1_pc = u1.pc;
 	assign dbg_x2_exec = v2v && !u2.tag;
+	assign dbg_in_long = in_long_int;
 
 	//==============================================================================================
 	// commit
@@ -964,7 +974,11 @@ module dsp56k_core
 			u2 <= u1; v2v <= 1'b1;
 			x2_eax <= x1_eax; x2_eay <= x1_eay; x2_eap <= x1_eap; x2_seq <= x1_seq; x2_nr0 <= x1_nr0; x2_nr1 <= x1_nr1;
 			x2_last <= x1_seq;
-			s_xext <= (x1_eax[23:17] == 7'd1); s_yext <= (x1_eay[23:17] == 7'd1); s_pext <= (x1_eap[23:17] == 7'd1);
+			if (MW_MAP) begin
+				s_xext <= (x1_eax[23:17] != 7'd0) && !x1_iox; s_yext <= (x1_eay[23:17] != 7'd0) && !x1_ioy; s_pext <= 1'b0;
+			end else begin
+				s_xext <= (x1_eax[23:17] == 7'd1); s_yext <= (x1_eay[23:17] == 7'd1); s_pext <= (x1_eap[23:17] == 7'd1);
+			end
 			x2_iox <= x1_iox; x2_ioy <= x1_ioy;
 			mxr <= mxd; myr <= myd;
 			prod <= mas * mbs;
