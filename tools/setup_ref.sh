@@ -4,7 +4,7 @@ set -e
 cd "$(dirname "$0")/.."; mkdir -p ref out
 [ -d ref/gearmulator ] || { git clone https://github.com/dsp56300/gearmulator ref/gearmulator; cd ref/gearmulator
 	git checkout 8e7822c34aa9c1a8f5fc817f970f5515820a718b; git submodule update --init --recursive
-	git apply ../../patches/gearmulator.patch; git -C source/cpu/dsp56300 apply "$PWD/../../patches/dsp56300.patch"; cd ../..; }
+	git apply ../../patches/gearmulator.patch; git -C source/cpu/dsp56300 apply "$PWD/../../patches/dsp56300.patch"; git -C source/cpu/mc68k apply "$PWD/../../patches/mc68k.patch"; cd ../..; }
 docker image inspect m563xx-sim > /dev/null 2>&1 || docker build -t m563xx-sim docker
 [ -d tools/verilator/include ] || { mkdir -p tools/verilator; docker run --rm m563xx-sim tar -C /usr/share/verilator -cf - include | tar -C tools/verilator -xf -; }
 make -C sim/cosim obj/Vcosim_top.h; make -C sim/sys obj/Vdsp56303.h CLK=72000000

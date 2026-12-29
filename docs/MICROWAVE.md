@@ -33,3 +33,23 @@ parameter changes `F0 3E 0E 00 21 <inst> <idx> <val> F7` (bank 0, sound, channel
   if the RTL needs no more cycles than the chip (the Virus code: 95.6-98.2 %). To be checked with the RTL in step 3.
 - (An earlier measurement over 1.6 ms windows showed up to 1985; that was an artefact of window boundaries against the emulator's DSP thread.)
 - The emulator reports reads from unmapped DSP addresses ($f9e28x, $fab10x) in multi mode; it returns 0 there. Not investigated.
+
+### 2. The 68331 (done)
+tools/xtload/xt68k.cpp (hooks: patches/mc68k.patch, Musashi instruction hook + memory access and interrupt acknowledge hooks) runs boot, notes, controllers,
+program changes, SysEx requests and multi mode (44 M instructions) and writes out/xt/t_68k.txt.
+- Clock: SYNCR $d300 = 20.97 MHz (32768 Hz crystal). Code runs from ROM $100100-$11eb16 (6137 different instructions seen) and a little from RAM.
+- Instructions: nearly all plain 68000. Beyond it: **TBLU/TBLS** (CPU32 table lookup, `$f8xx`, ~23 K executions: Musashi in gearmulator has it, its
+  disassembler prints "4gen"), **EXTB.L**, **TST.L An**, **scaled index** (`(d8,An,Xn.l*4)`, `(d,PC,Dn.w*2)`) and index modes with 16 bit displacement
+  (full extension format, no memory indirection seen). No MOVEC/VBR, no 32 bit MUL/DIV, no LINK/RTD/LPSTOP/BKPT in this run; MOVEP, MOVEM, DIVU/DIVS.W, ABCD-free.
+- Address map as in xtUc.cpp: RAM $0-$1ffff, ROM/flash $100000-$13ffff (Am29F010 x 2, sector erase/program), peripherals at $fff000 (mask $fffff):
+  - HDI08 A (DSP) at $fe000-$fe007: ICR, CVR (host commands), ISR (polled, 250 K reads), TX/RX as long word at $fe004 and bytes $fe005-7.
+    HDI08 B/C ($fc000, $fd000: voice expansion) are written (150 K each) and read once; without expansion they read 0 and ignore writes.
+  - SIM: SYNCR, SYPCR, chip selects (only written, can be ignored), port E/F (port F data written 552 times; no PIT).
+  - GPT: OC1 (vector $34) and OC2 (vector $35, TOC2 re-armed each time), level 3; TFLG1/TMSK1, port GP.
+  - QSM: SCI = MIDI (vector $10, level 4; SCCR1 LSB toggled for the TX interrupt, SCSR+SCDR read as long word), QSPI polled (no interrupt) for the front panel PIC:
+    transmit RAM $ffd20-$ffd3f (LCD and LEDs), receive RAM $ffd00-$ffd1f (encoders, buttons, volume), command RAM once.
+  - Interrupts seen: level 3 $34 (880), level 3 $35 (1447), level 4 $10 (1206). All vectored by the peripheral, no autovectors.
+- Choice of CPU core: no free core does CPU32 (TG68K has the 68020 modes but no TBL and is VHDL, which Verilator cannot run next to Musashi;
+  fx68k is a cycle exact 68000 only). **Decision: an own SystemVerilog core** (`rtl/cpu32`): 68000 instruction set plus the CPU32 additions above
+  (TBL, EXTB, scaled/full-format index, TST An, and for safety the other CPU32 instructions), checked instruction by instruction against Musashi like the DSP.
+  It needs no cycle accuracy: the firmware's timing comes from the GPT, the QSPI and the DSP. Licence: GPL 3 like the rest.

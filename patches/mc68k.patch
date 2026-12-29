@@ -1,0 +1,162 @@
+diff --git a/Musashi/m68kconf.h b/Musashi/m68kconf.h
+index 9fecdda..9916ebf 100644
+--- a/Musashi/m68kconf.h
++++ b/Musashi/m68kconf.h
+@@ -161,7 +161,7 @@
+ /* If ON, CPU will call the instruction hook callback before every
+  * instruction.
+  */
+-#define M68K_INSTRUCTION_HOOK       OPT_OFF
++#define M68K_INSTRUCTION_HOOK       OPT_ON	// m563xx: trace hook (default callback does nothing)
+ #define M68K_INSTRUCTION_CALLBACK(pc) your_instruction_hook_function(pc)
+ 
+ 
+diff --git a/Musashi/m68kcpu.h b/Musashi/m68kcpu.h
+index 0bccd61..e4c14c7 100644
+--- a/Musashi/m68kcpu.h
++++ b/Musashi/m68kcpu.h
+@@ -545,7 +545,7 @@ typedef uint32 uint64;
+ 	#if M68K_INSTRUCTION_HOOK == OPT_SPECIFY_HANDLER
+ 		#define m68ki_instr_hook(pc) M68K_INSTRUCTION_CALLBACK(pc)
+ 	#else
+-		#define m68ki_instr_hook(pc) CALLBACK_INSTR_HOOK(pc)
++		#define m68ki_instr_hook(pc) CALLBACK_INSTR_HOOK(m68ki_cpu, pc)
+ 	#endif
+ #else
+ 	#define m68ki_instr_hook(pc)
+diff --git a/mc68k.cpp b/mc68k.cpp
+index 6809df1..728c8f3 100644
+--- a/mc68k.cpp
++++ b/mc68k.cpp
+@@ -10,6 +10,12 @@
+ 
+ #include "cpuState.h"
+ 
++namespace mc68k
++{
++	AccessHook g_accessHook = nullptr;
++	IrqAckHook g_irqAckHook = nullptr;
++}
++
+ namespace
+ {
+ 	std::atomic<mc68k::Mc68k*> g_instance = nullptr;
+@@ -131,6 +137,7 @@ namespace mc68k
+ 
+ 		const auto vec = vecs.front();
+ 		vecs.pop_front();
++		if(g_irqAckHook) g_irqAckHook(_level, vec);
+ 
+ 		m68k_set_irq(getCpuState(), 0);
+ 		this->raiseIPL();
+diff --git a/mc68k.h b/mc68k.h
+index c4e1e69..ed70130 100644
+--- a/mc68k.h
++++ b/mc68k.h
+@@ -12,6 +12,12 @@ namespace mc68k
+ {
+ 	struct CpuState;
+ 
++	// m563xx trace hooks
++	using AccessHook = void (*)(uint32_t _addr, uint32_t _size, bool _write, uint32_t _value, bool _imm);
++	using IrqAckHook = void (*)(uint8_t _level, uint8_t _vector);
++	extern AccessHook g_accessHook;
++	extern IrqAckHook g_irqAckHook;
++
+ 	class Mc68k
+ 	{
+ 	public:
+diff --git a/musashiEntry.h b/musashiEntry.h
+index ca02b42..5a4c7a4 100644
+--- a/musashiEntry.h
++++ b/musashiEntry.h
+@@ -4,6 +4,13 @@
+ 
+ #include "memoryOps.h"
+ 
++namespace mc68k
++{
++	// m563xx: every memory access of the CPU (imm = instruction stream)
++	using AccessHook = void (*)(uint32_t _addr, uint32_t _size, bool _write, uint32_t _value, bool _imm);
++	extern AccessHook g_accessHook;
++}
++
+ #ifndef MC68K_CLASS
+ #define MC68K_CLASS mc68k::Mc68k
+ #endif
+@@ -17,48 +24,67 @@ extern "C"
+ {
+ 	unsigned int m68k_read_immediate_16(m68ki_cpu_core* core, unsigned int address)
+ 	{
+-		return mc68k::memoryOps::read<MC68K_CLASS, uint16_t, true>(*mc68k_get_instance(core), address);
++		const unsigned int v = mc68k::memoryOps::read<MC68K_CLASS, uint16_t, true>(*mc68k_get_instance(core), address);
++		if(mc68k::g_accessHook) mc68k::g_accessHook(address, 2, false, v, true);
++		return v;
+ 	}
+ 	unsigned int m68k_read_immediate_32(m68ki_cpu_core* core, unsigned int address)
+ 	{
+-		return mc68k::memoryOps::read<MC68K_CLASS, uint32_t, true>(*mc68k_get_instance(core), address);
++		const unsigned int v = mc68k::memoryOps::read<MC68K_CLASS, uint32_t, true>(*mc68k_get_instance(core), address);
++		if(mc68k::g_accessHook) mc68k::g_accessHook(address, 4, false, v, true);
++		return v;
+ 	}
+ 
+ 	unsigned int m68k_read_pcrelative_8(m68ki_cpu_core* core, unsigned int address)
+ 	{
+-		return mc68k::memoryOps::read<MC68K_CLASS, uint8_t, false>(*mc68k_get_instance(core), address);
++		const unsigned int v = mc68k::memoryOps::read<MC68K_CLASS, uint8_t, false>(*mc68k_get_instance(core), address);
++		if(mc68k::g_accessHook) mc68k::g_accessHook(address, 1, false, v, false);
++		return v;
+ 	}
+ 	unsigned int m68k_read_pcrelative_16(m68ki_cpu_core* core, unsigned int address)
+ 	{
+-		return mc68k::memoryOps::read<MC68K_CLASS, uint16_t, false>(*mc68k_get_instance(core), address);
++		const unsigned int v = mc68k::memoryOps::read<MC68K_CLASS, uint16_t, false>(*mc68k_get_instance(core), address);
++		if(mc68k::g_accessHook) mc68k::g_accessHook(address, 2, false, v, false);
++		return v;
+ 	}
+ 	unsigned int m68k_read_pcrelative_32(m68ki_cpu_core* core, unsigned int address)
+ 	{
+-		return mc68k::memoryOps::read<MC68K_CLASS, uint32_t, false>(*mc68k_get_instance(core), address);
++		const unsigned int v = mc68k::memoryOps::read<MC68K_CLASS, uint32_t, false>(*mc68k_get_instance(core), address);
++		if(mc68k::g_accessHook) mc68k::g_accessHook(address, 4, false, v, false);
++		return v;
+ 	}
+ 
+ 	unsigned int m68k_read_memory_8(m68ki_cpu_core* core, unsigned int address)
+ 	{
+-		return mc68k::memoryOps::read<MC68K_CLASS, uint8_t, false>(*mc68k_get_instance(core), address);
++		const unsigned int v = mc68k::memoryOps::read<MC68K_CLASS, uint8_t, false>(*mc68k_get_instance(core), address);
++		if(mc68k::g_accessHook) mc68k::g_accessHook(address, 1, false, v, false);
++		return v;
+ 	}
+ 	unsigned int m68k_read_memory_16(m68ki_cpu_core* core, unsigned int address)
+ 	{
+-		return mc68k::memoryOps::read<MC68K_CLASS, uint16_t, false>(*mc68k_get_instance(core), address);
++		const unsigned int v = mc68k::memoryOps::read<MC68K_CLASS, uint16_t, false>(*mc68k_get_instance(core), address);
++		if(mc68k::g_accessHook) mc68k::g_accessHook(address, 2, false, v, false);
++		return v;
+ 	}
+ 	unsigned int m68k_read_memory_32(m68ki_cpu_core* core, unsigned int address)
+ 	{
+-		return mc68k::memoryOps::read<MC68K_CLASS, uint32_t, false>(*mc68k_get_instance(core), address);
++		const unsigned int v = mc68k::memoryOps::read<MC68K_CLASS, uint32_t, false>(*mc68k_get_instance(core), address);
++		if(mc68k::g_accessHook) mc68k::g_accessHook(address, 4, false, v, false);
++		return v;
+ 	}
+ 	void m68k_write_memory_8(m68ki_cpu_core* core, unsigned int address, unsigned int value)
+ 	{
++		if(mc68k::g_accessHook) mc68k::g_accessHook(address, 1, true, value, false);
+ 		mc68k::memoryOps::write<MC68K_CLASS, uint8_t>(*mc68k_get_instance(core), address, static_cast<uint8_t>(value));
+ 	}
+ 	void m68k_write_memory_16(m68ki_cpu_core* core, unsigned int address, unsigned int value)
+ 	{
++		if(mc68k::g_accessHook) mc68k::g_accessHook(address, 2, true, value, false);
+ 		mc68k::memoryOps::write<MC68K_CLASS, uint16_t>(*mc68k_get_instance(core), address, static_cast<uint16_t>(value));
+ 	}
+ 	void m68k_write_memory_32(m68ki_cpu_core* core, unsigned int address, unsigned int value)
+ 	{
++		if(mc68k::g_accessHook) mc68k::g_accessHook(address, 4, true, value, false);
+ 		mc68k::memoryOps::write<MC68K_CLASS, uint32_t>(*mc68k_get_instance(core), address, value);
+ 	}
+ 	int read_sp_on_reset(m68ki_cpu_core* core)
