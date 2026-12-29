@@ -128,4 +128,11 @@
 ## Nord Lead 2x feasibility (measured in gearmulator's interpreter, tools/n2xload, results in out/n2x)
 - 2 x DSP56362 at 113.246 MHz, 98304 Hz: 1152 cycles per sample. Always 10 voices per DSP (`do #$a`), load independent of the notes.
 - n2xdsp.cpp: one line changed so that interpreter builds do not call the JIT (crash). Program change by MIDI had no effect in the test; use the buttons.
-- Data addresses only up to $15e3 = internal memory. Numbers: see out/n2x/btn.txt and demo.txt.
+- X data up to $15e3, Y up to $1583 = internal memory. Numbers: see out/n2x/btn.txt and demo.txt.
+
+## Waldorf Microwave II feasibility (tools/xtload, OS 2.33, results in out/xt)
+- 1 x DSP56303 at 81.92 MHz (10.24 MHz x 8), 40 kHz: 2048 cycles per sample. Load independent of the notes; it waits for the next sample at $0755-$075b (+ $06ab-$06b3).
+- Program and most data in the internal 4K/2K/2K. External Y memory: wavetables at $20000 (8 bit, bits 23-16; 32K words filled in single mode, up to 8 x $4000 for
+  the parts), effects at $80000 (32K words, 24 bit). Fits into M10K. BCR: 1 wait state, not modelled by gearmulator. Needs a 68331 (128K RAM, 256K ROM).
+- DSP alone built for 82 MHz without changes: 75.1 - 77.9 MHz (4 seeds).
+- In gearmulator's memory hooks area 0 = P, 1 = X, 2 = Y.
