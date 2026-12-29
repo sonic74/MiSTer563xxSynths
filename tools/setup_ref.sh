@@ -9,4 +9,7 @@ docker image inspect m563xx-sim > /dev/null 2>&1 || docker build -t m563xx-sim d
 [ -d tools/verilator/include ] || { mkdir -p tools/verilator; docker run --rm m563xx-sim tar -C /usr/share/verilator -cf - include | tar -C tools/verilator -xf -; }
 make -C sim/cosim obj/Vcosim_top.h; make -C sim/sys obj/Vdsp56303.h CLK=72000000
 cmake -S ref/gearmulator -B ref/gearmulator/temp/interp -DCMAKE_BUILD_TYPE=Release -DDSP56K_FORCE_INTERPRETER=ON -Dgearmulator_BUILD_JUCEPLUGIN=OFF -DSYSTB_CLK_HZ=72000000
+# Microwave II tools (tools/xtload): interpreter build with only the XT
+O=""; for x in 88EMU CANDYVERB DIGISPACE GOLDFINGER JADE JE8086 NODALRED2X NOVA OL3S OSIRUS OSTIRUS SONIQVX SXX330 VAVRA; do O="$O -Dgearmulator_SYNTH_$x=OFF"; done
+cmake -S ref/gearmulator -B ref/gearmulator/temp/xt -DCMAKE_BUILD_TYPE=Release -DDSP56K_FORCE_INTERPRETER=ON -Dgearmulator_BUILD_JUCEPLUGIN=OFF -Dgearmulator_SYNTH_XENIA=ON $O
 echo "ready. Put 1.mid and 2.mid into fw/virus and the ROM image into releases/boot.rom"
