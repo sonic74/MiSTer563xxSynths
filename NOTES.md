@@ -121,6 +121,8 @@
       OS file (flash offset = address): $339A play screen, $3467 channel symbol, $3282 bank letter (lower case if byte 1 of the buffer is set, read as "edited"),
       $32B2 name, $34B9 parameter display, names at $BBC1 (14 characters) and $B7D2 (panel knobs), value lists from $F2D4, custom characters $8140 and $80A8.
       $2EB4 = LCD command, $2EF9 = LCD character. Its knob modes are called Off, Jump, Snap, Rel ($F5B7).
+- [x] MIDI output: rtl/sound_send.sv, single dump of the edit buffer (OSD, dump request, optional after every sound change), also meant for MitMIDI
+      (~/mitmidi, separate project). Controllers are not echoed. Test: sim/run_files.sh send. Not tried on hardware yet (does midilink pass SysEx on?).
 - [ ] Ideas: receive single dumps over MIDI (same parser), multi mode, SysEx, user port MIDI, UI.
 - Test bench pitfalls: pgrep -f in a wait loop matches itself; peripheral reads behind a REP (fixed in cosim.cpp).
 - [ ] Older notes:: reference run of Virus A in interpreter; memory heat map, opcode histogram,

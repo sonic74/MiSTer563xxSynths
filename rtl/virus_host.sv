@@ -9,7 +9,7 @@
 //   word 5      demo song, bytes (0 = none)                           word 6  its place (word number), 3 bytes per word
 //   word 7      place of the 128 multis, 86 words each                word 8  their number (0 = none)
 //   0x00400     boot code            0x00800 command stream           0x10000 singles, 128 words each (86 used)
-module virus_host (
+module virus_host #(parameter int CLK_HZ = 72_000_000) (
 	input  logic        clk,
 	input  logic        rst,             // also while the ROM is being (re)loaded
 
@@ -48,7 +48,9 @@ module virus_host (
 	// personal sounds, bank U: program numbers from 1280, see sound_bank.sv
 	output logic        eb_wr,
 	output logic [7:0]  eb_addr, eb_data,
-	output logic [6:0]  eb_raddr,
+	output logic [7:0]  eb_raddr,
+	input  logic        midi_out, send_req,  // send every new sound / send the current one now
+	output logic        midi_tx,
 	input  logic [7:0]  eb_q,
 	input  logic [1:0]  knob_mode,       // see knob.sv, 0 = controllers set the value directly
 	input  logic        save_req,
@@ -174,7 +176,26 @@ module virus_host (
 	logic [6:0]  put_i;
 	// knob modes: the message is replaced by one with the new value
 	logic       kn_start, kn_done, kn_wr; logic [6:0] kn_new;
-	assign eb_raddr = word[14:8];
+	// MIDI output. Dump requests of any kind (F0 00 20 33 01 <device> 30 <bank> <program> F7) are answered with the current sound
+	logic [7:0] ss_addr; logic [3:0] rq; logic rq_hit, ss_send, ss_pc, by_midi, send_pend;
+	always_ff @(posedge clk) begin
+		rq_hit <= 1'b0;
+		if (midi_valid && midi_data < 8'hf8) case (rq)
+			4'd1: rq <= (midi_data == 8'h00) ? 4'd2 : 4'd0;
+			4'd2: rq <= (midi_data == 8'h20) ? 4'd3 : 4'd0;
+			4'd3: rq <= (midi_data == 8'h33) ? 4'd4 : 4'd0;
+			4'd4: rq <= (midi_data == 8'h01) ? 4'd5 : 4'd0;
+			4'd6: rq <= (midi_data == 8'h30) ? 4'd7 : 4'd0;
+			4'd5, 4'd7, 4'd8: rq <= midi_data[7] ? 4'd0 : rq + 4'd1;
+			4'd9: begin rq <= 4'd0; rq_hit <= (midi_data == 8'hf7); end
+			default: rq <= 4'd0;
+		endcase
+		if (midi_valid && midi_data == 8'hf0) rq <= 4'd1;
+		if (rst) rq <= 4'd0;
+	end
+	sound_send #(.CLK_HZ(CLK_HZ)) sound_send (.clk, .rst, .send(ss_send), .with_pc(ss_pc), .abort(state == S_PROG), .program_no,
+		.channel((midi_channel == 5'd0) ? 4'd0 : 4'(midi_channel - 5'd1)), .eb_addr(ss_addr), .eb_q, .eb_ok(state != S_KNOB && state != S_SAVE), .txd(midi_tx), .busy());
+	assign eb_raddr = (state == S_KNOB) ? {1'b0, word[14:8]} : ss_addr;
 	knob knob (.clk, .rst, .mode(knob_mode), .start(kn_start), .num(word[14:8]), .val(word[6:0]), .cur(eb_q[6:0]), .max(cc_max(word[14:8])), .done(kn_done), .result(kn_new));
 	assign tx_rd = !tx_empty && !dsp_rst && (sc == 2'd0) && !put_v;
 	wire  [9:0]  s_byte = {3'd0, si} * 10'd3 + {8'd0, 2'd3 - sc};
@@ -255,7 +276,7 @@ module virus_host (
 				if (idx[6:0] == 7'd83) program_name <= {program_name[71:0], word[23:16]};                    // byte 249
 				state <= (idx == 16'd85) ? S_PWAIT : S_PGET; end
 			// the OS converts sounds up to version 5 and sends them back, newer ones are taken without an answer
-			S_PWAIT: if (preset_taken || fcnt >= 16'd23438 || (program_ver >= 8'd6 && fcnt >= 16'd1500)) begin fcnt <= 16'd0; state <= S_IDLE; end
+			S_PWAIT: if (preset_taken || fcnt >= 16'd23438 || (program_ver >= 8'd6 && fcnt >= 16'd1500)) begin fcnt <= 16'd0; state <= S_IDLE; if (midi_out) begin send_pend <= 1'b1; ss_pc <= !by_midi; end by_midi <= 1'b0; end
 
 			S_IDLE: begin
 				len <= 2'd0;
@@ -266,7 +287,7 @@ module virus_host (
 					if (!bank_busy) begin save <= 1'b1; save_new <= !in_u; save_slot <= program_no[6:0]; save_same <= 1'b1; state <= S_SAVE; end
 				end else if (ev_ok && !ev_pop) begin
 					ev_pop <= 1'b1;
-					if (ev_q[23:20] == 4'hc) begin if (exists(pc_no)) begin program_no <= pc_no; state <= S_PROG; end end
+					if (ev_q[23:20] == 4'hc) begin if (exists(pc_no)) begin by_midi <= 1'b1; program_no <= pc_no; state <= S_PROG; end end
 					else if (ev_q[23:20] == 4'hb && ev_q[15:8] == 8'd32) begin if (exists({ev_q[3:0], 7'd0}) && ev_q[6:4] == 3'd0) midi_bank <= ev_q[3:0]; end   // takes effect with a program change
 					else begin
 						word <= ev_q[23:0]; len <= ev_q[25:24]; state <= S_EV;
@@ -292,12 +313,15 @@ module virus_host (
 			default: ;   // S_BAD
 		endcase
 
-		put_v <= 1'b0;
+		put_v <= 1'b0; ss_send <= 1'b0;
+		if ((rq_hit || send_req) && running) begin send_pend <= 1'b1; ss_pc <= 1'b0; end
+		if (send_pend && state == S_IDLE && sc == 2'd0 && !put_v && !eb_wr && program_no == loaded) begin ss_send <= 1'b1; send_pend <= 1'b0; end
 		if (state == S_PPUT && !rx_full && sc == 2'd0 && !put_v) begin put_v <= 1'b1; put_i <= idx[6:0]; end
 		if (save_req && running) save_pend <= 1'b1;
 		if (save_done) begin
 			if (save_result == 3'd0 && save_same && program_no == loaded && !reload) begin       // still the same sound: it is now the saved one
 				program_no <= 11'd1280 + saved_slot; loaded <= 11'd1280 + saved_slot; midi_bank <= 4'd10;
+				if (midi_out && save_done_new) begin send_pend <= 1'b1; ss_pc <= 1'b1; end
 				if (save_done_new) program_name[23:0] <= {8'h20, save_digits};
 			end
 			save_same <= 1'b0;
@@ -307,11 +331,12 @@ module virus_host (
 		if (cc_v || (kn_wr && kn_new != eb_q[6:0])) edited <= 1'b1;
 		if (state == S_PROG) edited <= 1'b0;
 		if (state == S_PROG) save_same <= 1'b0;
+		if (stp_v || bnk_v || user_loaded) by_midi <= 1'b0;
 		if (stp_v || bnk_v) begin program_no <= nxt[10:0]; midi_bank <= nxt[10:7]; end
 		if (user_loaded) begin program_no <= 11'd256; midi_bank <= 4'd2; reload <= 1'b1; end
 
 		if (rst) begin
-			state <= S_HDR; k <= 3'd0; dsp_rst <= 1'b1; rom_req <= 1'b0; rx_wr <= 1'b0; program_no <= 11'd0; loaded <= 11'd0; midi_bank <= 4'd0; reload <= 1'b0; flags <= 2'd0; save <= 1'b0; edited <= 1'b0; save_pend <= 1'b0; save_same <= 1'b0; put_v <= 1'b0; fcnt <= 16'd0;
+			state <= S_HDR; k <= 3'd0; dsp_rst <= 1'b1; rom_req <= 1'b0; rx_wr <= 1'b0; program_no <= 11'd0; loaded <= 11'd0; midi_bank <= 4'd0; reload <= 1'b0; flags <= 2'd0; save <= 1'b0; edited <= 1'b0; by_midi <= 1'b0; send_pend <= 1'b0; ss_send <= 1'b0; ss_pc <= 1'b0; save_pend <= 1'b0; save_same <= 1'b0; put_v <= 1'b0; fcnt <= 16'd0;
 		end
 	end
 endmodule

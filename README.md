@@ -1,43 +1,63 @@
 # Virus A for MiSTer
 
-Runs the original Virus A operating system (OS 2.80) on an FPGA implementation of the Motorola DSP56303.
+The Access Virus A synthesizer (1997) as a core for the [MiSTer](https://github.com/MiSTer-devel) FPGA platform (DE10-Nano). The original operating system 2.80
+runs unmodified on an FPGA implementation of the Motorola DSP56303. The DSP was compared with the emulator [gearmulator](https://github.com/dsp56300/gearmulator)
+instruction by instruction; in the test pieces the output of the whole core is bit-identical to it.
 
-## Install
-1. ROM image `boot.rom` (contains the firmware, do not redistribute)
-2. Copy `releases/VirusA_<date>.rbf` to `/media/fat/_Other/` and `boot.rom` to `/media/fat/games/VirusA/`.
-3. Start the core. In the OSD (system page) set *UART mode* to *MIDI* and the MidiLink to *USB* (31250 baud).
+![Screen](docs/screen.png)
 
-## Use
-- Single mode, MIDI channel omni or 1-16 (OSD). Notes, controllers, pitch bend, program change; bank select.
-- *Load sounds* in the OSD loads `.mid` / `.syx` collections (Access single dumps, up to 1024 sounds) as banks C to J. The letters behind the name
-  show sounds made for a newer Virus (B, C, TI); these play, but parameters the Virus A does not have are missing.
-- Bank select: CC 32 = 0 (A), 1 (B), 2.. (C..), followed by a program change.
-- Programs can also be selected in the OSD, by gamepad (d-pad: left/right 1, up/down 10; definable buttons incl. bank A/B)
-  or keyboard (arrow keys, page up/down, B = bank). Hold to repeat. Audio is on the normal MiSTer outputs.
-- Screen: program number and name, MIDI lamp, output level, waveform (left cyan, right orange), spectrum (30 Hz - 20 kHz). Turning a knob shows the parameter and its value. Red background: wrong ROM, dark yellow: no ROM loaded.
-- Not implemented: multi mode, SysEx, audio inputs, outputs 2 and 3, MIDI on the user port, saving arpeggiator changes.
+*(picture rendered in simulation)*
 
-## Build and test
-For the tests run `tools/setup_ref.sh` first (fetches gearmulator, needs docker).
-`./build.sh` (Quartus 17 docker) - `sim/run_cosim.sh 40000000` (lockstep against gearmulator) - `sim/run_core.sh 1.3` (whole core) - see NOTES.md.
+**No firmware is included.** You need the two `.mid` files of OS 2.80.
 
-## Saving and exporting sounds
-- A sound bank is a `.syx` file of exactly 64 KB in `/media/fat/games/VirusA/`. Create an empty one with `head -c 65536 /dev/zero > "My sounds 1.syx"` and select it
-  in the OSD (*My sound bank*); MiSTer remembers it. Any other file is refused ("not a sound bank") and never changed.
-- OSD *Save sound*, key S or a mapped button stores the current sound including all knob changes in bank U (128 places). Sounds from other banks take the
-  next free place, a sound from bank U is overwritten. The card is written only when you save, and the result is read back and compared.
-- The file contains ordinary SysEx dumps (Access single dumps, padded to 512 bytes), so it can be copied and loaded as it is.
-- `tools/mister/virus_export.sh` writes every sound as `.syx` and `.mid`, one by one and all together. Copy it to `/media/fat/Scripts` and start it from
-  MiSTer's Scripts menu (result in `games/VirusA/export/`), or run it on a computer: `virus_export.sh bank.syx folder`.
+## Installation
+1. The core reads the firmware as one ROM image, `boot.rom` (layout: see `rtl/virus_host.sv`). Do not pass `boot.rom` on, it contains the firmware.
+2. Copy to the SD card: the core `VirusA_<date>.rbf` to `_Other/`, `boot.rom` to `games/VirusA/`.
+3. Optional, for saving sounds: create an empty sound bank on the MiSTer, `head -c 65536 /dev/zero > "/media/fat/games/VirusA/My sounds 1.syx"`
+4. Connect a USB MIDI keyboard, start the core and set in the OSD's system page: *UART mode* MIDI, *MidiLink* USB, 31250 baud.
 
-## Knobs
-OSD "Knobs": *Direct* sets the value the controller sends. *No jump* is for ordinary (absolute) knobs: the value follows the movement and still reaches both
-ends, parameters with few settings use the whole knob. *Relative 1/127* and *Relative 65/63* are for controllers that send relative values.
+## Playing
+| Key | Gamepad | Function |
+|---|---|---|
+| left / right | left / right | previous / next program |
+| up / down, page up / down | up / down | program +10 / -10 |
+| B | definable | next bank |
+| S | definable | save the sound |
 
-## Display
-Laid out like the LCD of the Virus A: MIDI channel (blank for omni), bank and program (bank letter in lower case: sound was changed and not saved), name.
-Turning a knob shows the parameter and its value. Right of the LCD: Virus model if the sound was made for a B, C or TI, MIDI lamp, output level.
+- Single mode with 16-bit stereo output at the usual MiSTer audio outputs. Notes, controllers, pitch bend, program change; bank select is CC 32 (0 = A, 1 = B ...).
+- Controllers are those of the Virus A, e.g. 40 cutoff, 42 resonance, 17 oscillator 1 shape. The display shows name and value.
+- Display, laid out like the original LCD: MIDI channel (blank: omni), bank and program (bank letter in lower case: changed and not saved), name.
+  Right of it: Virus model if a sound was made for a newer one, MIDI lamp, output level. Below: waveform (left cyan, right orange) and spectrum (30 Hz - 20 kHz).
+- Red background: wrong ROM file. Dark yellow: no ROM file.
+
+### Banks
+A and B: factory sounds. C to J: *Load sounds* in the OSD, `.syx` or `.mid` with up to 1024 single dumps; sounds for the Virus B, C and TI play too, but without
+the parameters the Virus A does not have. U: your own sounds.
+
+### Saving and exporting sounds
+- Select a sound bank in the OSD (*My sound bank*), MiSTer remembers it. A sound bank has exactly 64 KB; other files are refused and never changed.
+- *Save sound* stores the sound with all knob changes in bank U. A sound from another bank takes the next free place, a sound from bank U is **overwritten**.
+  The card is written only when you save something new, and the result is read back and compared.
+- **The sound bank is a SysEx file**: copy it to a computer and open it there. The dumps are padded with zeros to 512 bytes; should a program not accept this,
+  use the script `tools/mister/virus_export.sh`. It writes all sounds without padding, together and one by one, as `.syx` and `.mid`. Start it from MiSTer's
+  Scripts menu (copy it to `/media/fat/Scripts`) or on a computer: `virus_export.sh bank.syx folder`.
+
+### Knobs
+OSD *Knobs*: *Direct* sets the value the controller sends. *No jump*: the value follows the movement of the knob, starts from the value of the sound and still reaches
+both ends; parameters with few settings use the whole knob. *Relative 1/127* and *Relative 65/63*: for controllers that send relative values.
+
+### MIDI output
+*Send sound* in the OSD sends the current sound as a SysEx single dump of the edit buffer. The core also answers dump requests (`F0 00 20 33 01 <device> 30 <bank> <program> F7`,
+always with the current sound). With *MIDI out: Sound changes* every newly selected sound is sent, after bank select and program change if it was selected at the core.
+
+## Limits
+Not implemented: multi mode, SysEx input over MIDI (load files instead), the vocoder's and other audio inputs, outputs 2 and 3, saving arpeggiator changes, MIDI on the user port.
+
+## Building and testing
+`./build.sh` builds the core with Quartus 17 in docker; a result that misses the timing is not released (try `SEED=2 ./build.sh`).
+For the tests run `tools/setup_ref.sh` once (fetches gearmulator). `sim/run_cosim.sh`: DSP against gearmulator, instruction by instruction. `sim/run_core.sh 1.3`: sound of the whole
+core. `sim/run_files.sh [bank|knob|send]`: files, saving, knobs, MIDI output. Details and history: [NOTES.md](NOTES.md).
 
 ## Licence and credits
-GPL version 3, see LICENSE. The instruction table and the LCD font are taken from [gearmulator](https://github.com/dsp56300/gearmulator) by The Usual Suspects, which was
-also the reference for all tests. `sys/` is the [MiSTer](https://github.com/MiSTer-devel) framework. Access and Virus are trademarks of their owners; no firmware is included.
+GPL version 3, see [LICENSE](LICENSE). Written by Sven Killig with Claude (Anthropic). Without gearmulator by The Usual Suspects this core would not exist: it was the reference for all tests, and the instruction
+table and the LCD font are taken from it. `sys/` is the MiSTer framework. Access and Virus are trademarks of their owners; this project is not connected with them.

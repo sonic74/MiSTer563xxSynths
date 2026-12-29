@@ -12,6 +12,8 @@
 #include "verilated.h"
 static Vtop& T = *new Vtop; static std::vector<uint64_t> mem(0x20000); static std::deque<std::pair<uint64_t, uint64_t>> dq; static uint64_t cyc, frames; static double energy; static std::deque<int> bits; static int bc, bad; static bool loaded, failed;
 static std::vector<uint8_t> img(65536); static int sdst, sdw, sdi, wrfail, sddead, writes; static bool sdop; static int res = -1, bok, bbad;
+static std::vector<uint8_t> tx; static int txs, txt, txb, txerr;
+static void rxtx() { if(!txs) { if(!T.midi_tx) { txs = 1; txt = 2304 + 1152; txb = 0; } } else if(!--txt) { txt = 2304; if(txs <= 8) txb |= T.midi_tx << (txs - 1); if(++txs == 10) { txerr += !T.midi_tx; tx.push_back(txb); txs = 0; } } }
 static void sd()
 {
 	T.sd_buff_wr = 0; if(sddead) { T.sd_ack = 0; sdst = 0; return; }
@@ -25,7 +27,7 @@ static void sd()
 }
 static void tick()
 {
-	sd(); if(T.save_done) res = T.save_result; bok += T.bank_ok; bbad += T.bank_bad;
+	rxtx(); sd(); if(T.save_done) res = T.save_result; bok += T.bank_ok; bbad += T.bank_bad;
 	T.DDRAM_BUSY = rand() % 4 == 0; T.DDRAM_DOUT_READY = !dq.empty() && dq.front().first <= cyc; T.DDRAM_DOUT = T.DDRAM_DOUT_READY ? dq.front().second : 0xbadbadbadbadbadull; if(T.DDRAM_DOUT_READY) dq.pop_front();
 	if(++bc == 2304) { bc = 0; if(bits.empty()) T.midi_rx = 1; else { T.midi_rx = bits.front(); bits.pop_front(); } }
 	T.eval(); const uint32_t a = T.DDRAM_ADDR & 0x1ffff; if((T.DDRAM_WE || T.DDRAM_RD) && (T.DDRAM_ADDR >> 17) != 0x300) { if(!bad++) puts("address outside of the region"); }
@@ -75,6 +77,17 @@ static void bankTest()
 	file("releases/boot.rom", 0); while(!T.running) tick(); wait(1500); midi({0xb0, 40, 1}); wait(300); { const bool e = T.edited; step(1); chk("other program: no longer edited", e && !T.edited); step(-1); } chk("bank still there after a firmware reload", T.my_count == 128 && T.program_no == 0); step(-1); show("last one", 1407, pname(127));
 	std::ofstream("sim/files/data/saved.vhd", std::ios::binary).write((char*)img.data(), img.size()); file("sim/files/data/saved.vhd", 2); chk("bank file loads as an ordinary .syx", loaded && T.user_count == 128);
 }
+static void sendTest()
+{
+	auto step = [&](int s) { T.step = s & 255; T.step_valid = 1; tick(); T.step_valid = 0; }; auto okd = [&](size_t o) { if(tx.size() != o + 267) return false; int s = 0; for(size_t i = o + 5; i < o + 265; ++i) s += tx[i]; for(size_t i = o + 1; i < o + 266; ++i) if(tx[i] > 127) return false; const uint8_t h[] = {0xf0, 0, 0x20, 0x33, 1, 0x10, 0x10, 0, 0x40}; return std::equal(h, h + 9, tx.begin() + o) && tx[o + 265] == (s & 127) && tx[o + 266] == 0xf7; }; auto nm = [&](size_t o) { return std::string(tx.begin() + o + 249, tx.begin() + o + 259); };
+	tx.clear(); step(1); wait(8000); chk("off: nothing is sent", tx.empty()); T.send_req = 1; tick(); T.send_req = 0; wait(6000); chk("send sound now", okd(0) && nm(0) == name()); tx.clear();
+	midi({0xf0, 0, 0x20, 0x33, 1, 0x10, 0x30, 0, 0x40, 0xf7}); wait(6000); chk("dump request answered", okd(0) && nm(0) == name()); tx.clear(); midi({0xf0, 0, 0x20, 0x33, 1, 0x10, 0x31, 0, 0x40, 0xf7}); wait(3000); chk("other request ignored", tx.empty());
+	T.midi_out = 1; step(1); wait(9000); chk("new program: bank, program change, dump", tx.size() > 5 && tx[0] == 0xb0 && tx[1] == 32 && tx[2] == 0 && tx[3] == 0xc0 && tx[4] == 2 && okd(5) && nm(5) == name()); tx.clear();
+	midi({0xc0, 9}); wait(9000); chk("changed by MIDI: dump without program change", T.program_no == 9 && okd(0) && nm(0) == name()); tx.clear(); midi({0xb0, 40, 77, 0xb0, 42, 3}); wait(500); chk("controllers are not echoed", tx.empty()); T.send_req = 1; tick(); T.send_req = 0; midi({0xb0, 41, 12, 0xb0, 43, 13}); wait(6000); chk("dump contains the controllers, also while they change", okd(0) && tx[9 + 40] == 77 && tx[9 + 42] == 3); tx.clear();
+	T.knob_mode = 1; T.send_req = 1; tick(); T.send_req = 0; for(int i = 0; i < 60; ++i) midi({0xb0, 44, i}); wait(8000); chk("dump while a knob is turned (no jump)", okd(0)); tx.clear();
+	step(1); wait(4500); step(1); wait(12000); { size_t f0 = 0, f7 = 0, last = 0; for(size_t i = 0; i < tx.size(); ++i) { if(tx[i] == 0xf0) { ++f0; last = i; } f7 += tx[i] == 0xf7; } printf("   %zu bytes, %zu dumps started, %zu ended\n", tx.size(), f0, f7); tx.erase(tx.begin(), tx.begin() + last); chk("program change during a dump: ended, then the right one", f0 == f7 && okd(0) && nm(0) == name() && T.program_no == 11); } tx.clear();
+	std::fill(img.begin(), img.end(), 0); mount(65536, false); chk("save", save() == 0); wait(8000); chk("saved: new place and name are sent", tx.size() > 5 && tx[2] == 10 && tx[4] == 0 && okd(5) && nm(5) == name()); chk("no framing errors", !txerr); show("still sounds", 1280, "");
+}
 static void exportTest(const char* dir)
 {
 	auto expect = [&](const char* f, int n) { file(std::string(dir) + "/" + f, 2); const bool ok = loaded && T.user_count == n; bad += !ok; printf("%-34s %d sounds %s\n", f, T.user_count, ok ? "ok" : "WRONG"); wait(2500); };
@@ -96,7 +109,7 @@ static void knobTest()
 int main(int argc, char** argv)
 {
 	std::map<std::string, std::vector<std::vector<uint32_t>>> ex; { std::ifstream f("sim/files/data/expect.txt"); std::string l; while(std::getline(f, l)) { std::istringstream s(l); std::string n; int c; s >> n >> c; auto& v = ex[n]; for(int i = 0; i < c; ++i) { std::getline(f, l); std::istringstream q(l); std::vector<uint32_t> w; uint32_t x; while(q >> std::hex >> x) w.push_back(x); v.push_back(w); } } }
-	T.midi_rx = 1; T.rst = 1; for(int i = 0; i < 20; ++i) tick(); T.rst = 0; file("releases/boot.rom", 0); while(!T.running) tick(); wait(1500); show("after start", 0, "Overture K"); if(argc > 1) { if(argv[1][0] == 'k') knobTest(); else if(argv[1][0] == 'e') exportTest(argv[2]); else bankTest(); printf("%s\n", bad ? "ERRORS" : "all correct"); return bad; }
+	T.midi_rx = 1; T.rst = 1; for(int i = 0; i < 20; ++i) tick(); T.rst = 0; file("releases/boot.rom", 0); while(!T.running) tick(); wait(1500); show("after start", 0, "Overture K"); if(argc > 1) { if(argv[1][0] == 'k') knobTest(); else if(argv[1][0] == 's') sendTest(); else if(argv[1][0] == 'e') exportTest(argv[2]); else bankTest(); printf("%s\n", bad ? "ERRORS" : "all correct"); return bad; }
 	auto load = [&](const char* n)
 	{
 		file(std::string("sim/files/data/") + n, 2); auto& e = ex[n]; size_t err = 0; for(size_t s = 0; s < e.size(); ++s) for(int w = 0; w < 86; ++w) { const uint32_t a = 0x18000 + s * 128 + w; err += (uint32_t(mem[a / 2] >> (a & 1 ? 32 : 0)) & 0xffffff) != e[s][w]; }

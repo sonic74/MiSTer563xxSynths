@@ -8,7 +8,7 @@ module sound_bank (
 	// edit buffer, written by virus_host: sound as loaded + controllers
 	input  logic        eb_wr,
 	input  logic [7:0]  eb_addr, eb_data,
-	input  logic [6:0]  eb_raddr,            // read port, not while copying
+	input  logic [7:0]  eb_raddr,            // read port, not while copying
 	output logic [7:0]  eb_q,
 	// save request, only while !busy; the edit buffer must not change until copied
 	input  logic        save,
@@ -49,7 +49,7 @@ module sound_bank (
 	logic [7:0] eq, sq, s_ra, s_wa, s_wd; logic s_we;
 	// the number becomes part of the name in the edit buffer as well, for the next save
 	wire nm_wr = (state == COPY2) && isnew && (n >= 9'd247) && (n <= 9'd249);
-	always_ff @(posedge clk) begin if (eb_wr | nm_wr) ebuf[nm_wr ? n[7:0] : eb_addr] <= nm_wr ? cp : eb_data; eq <= ebuf[(state == COPY || state == COPY2) ? n[7:0] : {1'b0, eb_raddr}]; end
+	always_ff @(posedge clk) begin if (eb_wr | nm_wr) ebuf[nm_wr ? n[7:0] : eb_addr] <= nm_wr ? cp : eb_data; eq <= ebuf[(state == COPY || state == COPY2) ? n[7:0] : eb_raddr]; end
 	assign eb_q = eq;
 	always_ff @(posedge clk) begin if (s_we) sbuf[s_wa] <= s_wd; sq <= sbuf[s_ra]; end
 

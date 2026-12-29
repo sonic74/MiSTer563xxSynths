@@ -21,5 +21,6 @@ set_global_assignment -name SYSTEMVERILOG_FILE rtl/waveform.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/param_display.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/sound_bank.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/knob.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/sound_send.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/status_video.sv
 set_global_assignment -name SYSTEMVERILOG_FILE VirusA.sv

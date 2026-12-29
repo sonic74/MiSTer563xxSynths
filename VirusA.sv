@@ -15,7 +15,7 @@ module emu
 );
 assign ADC_BUS  = 'Z;
 assign USER_OUT = '1;
-assign {UART_RTS, UART_TXD, UART_DTR} = '1;
+assign {UART_RTS, UART_DTR} = '1;
 assign {SD_SCK, SD_MOSI, SD_CS} = 'Z;
 assign {SDRAM_DQ, SDRAM_A, SDRAM_BA, SDRAM_CLK, SDRAM_CKE, SDRAM_DQML, SDRAM_DQMH, SDRAM_nWE, SDRAM_nCAS, SDRAM_nRAS, SDRAM_nCS} = 'Z;
 assign VGA_SL = 0;
@@ -42,6 +42,8 @@ localparam CONF_STR = {
 	"R[8],Save sound;",
 	"T[1],Next program;",
 	"T[2],Previous program;",
+	"O[11],MIDI out,Off,Sound changes;",
+	"R[12],Send sound;",
 	"O[10:9],Knobs,Direct,No jump,Relative 1/127,Relative 65/63;",
 	"O[7:3],MIDI channel,Omni,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16;",
 	"-;",
@@ -88,7 +90,8 @@ assign DDRAM_CLK = clk_sys;
 wire        bk_wr, bk_wait, eb_wr, save_req, save, save_new, bank_busy, save_copied, save_done, save_done_new, bank_ok, bank_bad;
 wire [19:0] bk_addr;
 wire  [7:0] bk_data, eb_addr, eb_data, my_count;
-wire  [6:0] save_slot, saved_slot, eb_raddr;
+wire  [6:0] save_slot, saved_slot;
+wire  [7:0] eb_raddr;
 wire  [7:0] eb_q;
 reg   [1:0] knob_mode;
 always @(posedge clk_sys) knob_mode <= status[10:9];
@@ -110,8 +113,8 @@ file_store file_store (
 );
 
 // MiSTer sets the bit of a "T" menu item and clears it again right away: use the rising edge only
-reg [8:1] trg;
-always @(posedge clk_sys) trg <= status[8:1];
+reg [12:1] trg;
+always @(posedge clk_sys) trg <= status[12:1];
 wire        cc_valid;
 wire  [6:0] cc_num, cc_val;
 wire        step_valid, bank_next;
@@ -131,7 +134,7 @@ virus_core #(.CLK_HZ(72000000)) virus_core (
 	.rom_req, .rom_addr, .rom_ack, .rom_data,
 	.midi_rx(UART_RXD), .midi_channel(status[7:3]),
 	.step_valid, .step, .bank_next, .user_count, .user_loaded,
-	.eb_wr, .eb_addr, .eb_data, .eb_raddr, .eb_q, .knob_mode, .save_req, .save, .save_new, .save_slot, .bank_busy, .save_copied, .save_done, .save_done_new, .save_result, .saved_slot, .save_digits, .my_count, 
+	.eb_wr, .eb_addr, .eb_data, .eb_raddr, .eb_q, .midi_out(status[11]), .send_req(status[12] & ~trg[12]), .midi_tx(UART_TXD), .knob_mode, .save_req, .save, .save_new, .save_slot, .bank_busy, .save_copied, .save_done, .save_done_new, .save_result, .saved_slot, .save_digits, .my_count, 
 	.program_no, .edited, .program_name, .program_ver,
 	.cc_valid, .cc_num, .cc_val, .running, .rom_bad, .midi_activity(midi_act), .audio_l(al), .audio_r(ar), .audio_strobe(strobe)
 );

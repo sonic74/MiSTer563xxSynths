@@ -14,7 +14,9 @@ module virus_core #(parameter int CLK_HZ = 72_000_000) (
 	input  logic        user_loaded,
 	output logic        eb_wr,
 	output logic [7:0]  eb_addr, eb_data,
-	output logic [6:0]  eb_raddr,
+	output logic [7:0]  eb_raddr,
+	input  logic        midi_out, send_req,
+	output logic        midi_tx,
 	input  logic [7:0]  eb_q,
 	input  logic [1:0]  knob_mode,
 	input  logic        save_req,
@@ -42,10 +44,10 @@ module virus_core #(parameter int CLK_HZ = 72_000_000) (
 	logic        dsp_rst, h_we, rx_wr, rx_full, tx_rd, tx_empty;
 	logic [23:0] pc0, h_addr, h_wdata, tx_data;
 	logic [24:0] rx_data;
-	virus_host host (
+	virus_host #(.CLK_HZ(CLK_HZ)) host (
 		.clk, .rst, .rom_req, .rom_addr, .rom_ack, .rom_data,
 		.dsp_rst, .dsp_reset_pc(pc0), .h_we, .h_addr, .h_wdata, .rx_wr, .rx_data, .rx_full, .tx_rd, .tx_data, .tx_empty, .frame(audio_strobe),
-		.midi_data(md), .midi_valid(mv), .midi_channel, .step_valid, .step, .bank_next, .user_count, .user_loaded, .eb_wr, .eb_addr, .eb_data, .eb_raddr, .eb_q, .knob_mode, .save_req, .save, .save_new, .save_slot, .bank_busy, .save_copied, .save_done, .save_done_new, .save_result, .saved_slot, .save_digits, .my_count, .program_no, .edited, .program_name, .program_ver, .cc_valid, .cc_num, .cc_val, .running, .rom_bad
+		.midi_data(md), .midi_valid(mv), .midi_channel, .step_valid, .step, .bank_next, .user_count, .user_loaded, .eb_wr, .eb_addr, .eb_data, .eb_raddr, .midi_out, .send_req, .midi_tx, .eb_q, .knob_mode, .save_req, .save, .save_new, .save_slot, .bank_busy, .save_copied, .save_done, .save_done_new, .save_result, .saved_slot, .save_digits, .my_count, .program_no, .edited, .program_name, .program_ver, .cc_valid, .cc_num, .cc_val, .running, .rom_bad
 	);
 	dsp56303 #(.CLK_HZ(CLK_HZ)) dsp (
 		.clk, .rst(dsp_rst), .reset_pc(pc0), .h_we, .h_space(2'd0), .h_addr, .h_wdata,
