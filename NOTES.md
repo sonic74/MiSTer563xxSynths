@@ -112,6 +112,7 @@
       config/VirusA.s0; without that MiSTer mounts games/VirusA/boot.vhd), one dump per 512 byte block. Writes only on a save request, one block, skipped if unchanged; read back and compared.
       File is refused unless size and all blocks fit. virus_host keeps the edit buffer: the sound as converted by the OS (answer $F400F4, version 6) +
       controllers (position = number, proven by sim/sys/savecheck.cpp; stored ones: rtl/param_stored.svh). Test: sim/run_files.sh bank.
+      Confirmed on hardware 2026-12-29 (saved, core reloaded, sound is there).
       Not saved: page B (arpeggiator etc.), only reachable by SysEx. MIDI: bank select 10.
 - [x] Knob modes (OSD "Knobs", status[10:9]): rtl/knob.sv, only for controllers that belong to a sound. "No jump" = value scaling from an absolute knob,
       two relative formats. Parameter ranges: cc_max in rtl/param_stored.svh; switches stored as 127 (many factory sounds) count as "on".
