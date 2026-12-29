@@ -78,3 +78,21 @@ rtl/cpu32/cpu32.sv + cpu32_exec.svh, own core. `sim/run_mw_cpu.sh [instructions]
   frame, other exceptions after; 68020 frames (format 0 / 2); TBL with Musashi's flag bugs; LPSTOP is an illegal instruction there.
 - **60 M instructions identical** (35.5 M data accesses, 4448 interrupts; boot, notes, controllers, program changes, SysEx, multi mode). 9.8 clocks per
   instruction without wait states (7.4 MIPS at 72 MHz).
+
+### 5. Whole core and MiSTer (in progress)
+- rtl/mw/mw_core.sv: cpu32, 64 KB RAM (the firmware uses $0-$ffff and a few bytes at $10000 at boot, for code that reprograms the chip selects),
+  ROM port (16 bit words), mw_uc_periph (SIM, GPT, QSM after gearmulator's models, interrupts level sensitive), mw_pic (front panel controller on
+  the QSPI: LCD 2 x 40, LEDs, buttons and encoders), mw_hdi (the 68331 side of the HI08 with the DSP bootstrap: length, address, program) and mw_dsp.
+  The DSP is reset by port QS bit 3; as input it reads 1 (gearmulator: "DSP booted").
+- DSP to 68331: no FIFO, a word that was not taken is replaced by the next one (as gearmulator's HOTX); otherwise the 68331 reads stale echoes of the
+  DSP's loader and reports "DSP RAM Error 1,2,3".
+- `sim/run_mw_sys.sh <seconds> [out.wav] ["t:90,3c,64 ..."]`: the whole core in Verilator. Boots like the emulator (LCD: "Checking XT", version,
+  "10 Voices ~~~", "Init Multi V1.0"), a MIDI note sounds as in gearmulator (same pitch, level within 2 % over the first second). Not bit-identical:
+  the timing between the processors differs.
+- MiSTer top MicrowaveXT.sv (`PROJ=MicrowaveXT ./build.sh`): ROM image (the two flash halves interleaved, games/MicrowaveXT/boot.rom) in DDR3, read through a
+  direct mapped 8 KB cache (rtl/mw/mw_rom.sv, test sim/mw_rom), LCD screen (rtl/mw/mw_video.sv), MIDI in and out on the UART, audio 40 kHz through
+  interp8 (now with a parameter for the rate).
+- Size: the first CPU32 had 17.9 K ALMs (loops of the shift function, register file written from everywhere). Shifts now one bit per clock, the
+  register file has two write ports: about 7 K ALMs, still identical with Musashi for 60 M instructions. Whole core 29.9 K ALMs (71 %).
+  Block RAM was 617 of 553: 68331 RAM 64 KB, ROM cache 8 KB, MiSTer options DISABLE_ADAPTIVE/YC/ALSA, wave memory 8 bit + flag (the DSP test
+  replay is still bit-identical with it) -> 490. The fitter still fails on single LAB inputs; trying seeds and aggressive routability.
