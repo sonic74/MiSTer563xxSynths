@@ -19,7 +19,6 @@ assign {UART_RTS, UART_DTR} = '1;
 assign {SD_SCK, SD_MOSI, SD_CS} = 'Z;
 assign {SDRAM_DQ, SDRAM_A, SDRAM_BA, SDRAM_CLK, SDRAM_CKE, SDRAM_DQML, SDRAM_DQMH, SDRAM_nWE, SDRAM_nCAS, SDRAM_nRAS, SDRAM_nCS} = 'Z;
 assign VGA_SL = 0;
-assign VGA_F1 = 0;
 assign VGA_SCALER = 0;
 assign VGA_DISABLE = 0;
 assign HDMI_FREEZE = 0;
@@ -46,6 +45,7 @@ localparam CONF_STR = {
 	"R[12],Send sound;",
 	"O[10:9],Knobs,Direct,No jump,Relative 1/127,Relative 65/63;",
 	"O[7:3],MIDI channel,Omni,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16;",
+	"O[13],Video,31 kHz (VGA/HDMI),15 kHz interlaced;",
 	"-;",
 	"R[0],Reset;",
 	"J1,Next program,Previous program,Program +10,Program -10,Next bank,Save sound;",
@@ -172,7 +172,7 @@ always @(posedge clk_sys) begin
 end
 wire  [15:0] model = (program_ver < 6 || program_no >= 1280) ? "  " : (program_ver == 6) ? "B " : (program_ver == 7) ? "C " : "TI";
 status_video status_video (
-	.clk(clk_sys), .ce_pix(CE_PIXEL), .hs(VGA_HS), .vs(VGA_VS), .de(VGA_DE), .r(VGA_R), .g(VGA_G), .b(VGA_B),
+	.clk(clk_sys), .il(status[13]), .ce_pix(CE_PIXEL), .hs(VGA_HS), .vs(VGA_VS), .de(VGA_DE), .f1(VGA_F1), .r(VGA_R), .g(VGA_G), .b(VGA_B),
 	.program_no, .program_name, .edited, .model, .midi_channel(status[7:3]), .msg_on(msg != 0), .msg(msg_text), .running(running && !core_rst), .rom_bad, .rom_loaded, .midi(midi_act), .cc_valid, .cc_num, .cc_val, .strobe, .l(out_l), .r_in(out_r)
 );
 assign LED_USER = midi_act | ioctl_download;

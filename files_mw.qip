@@ -27,3 +27,4 @@ set_global_assignment -name SYSTEMVERILOG_FILE rtl/mw/mw_midi.sv
 set_global_assignment -name SEARCH_PATH rtl/mw
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/interp8.sv
 set_global_assignment -name SYSTEMVERILOG_FILE MicrowaveXT.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/vid_timing.sv

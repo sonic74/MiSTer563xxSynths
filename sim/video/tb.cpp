@@ -1,32 +1,86 @@
-// status screen: feeds a float wav (46875 Hz stereo), writes the last frame as ppm and dumps the FFT memory
+// Video timing test: renders a frame progressive and interlaced, rebuilds the frame from the sync signals and compares;
+// checks line and field timing, the half line between the vertical syncs, F1. Writes PPM pictures.
 #include <cstdio>
 #include <cstdlib>
-#include <cstdint>
 #include <cstring>
 #include <vector>
-#include "Vstatus_video.h"
-#include "Vstatus_video___024root.h"
-#include "verilated.h"
-static const char* argv_name() { const char* e = getenv("NAME"); return e ? e : "SuperSaw.B"; }
-int main(int c, char** a)
-{
-	std::vector<uint8_t> d; FILE* f = fopen(a[1], "rb"); int ch; while((ch = fgetc(f)) != EOF) d.push_back(ch); fclose(f);
-	size_t o = 0; while(memcmp(&d[o], "data", 4)) ++o; const float* s = (const float*)&d[o + 8]; const size_t n = (d.size() - o - 8) / 8;
-	const size_t from = atof(a[3]) * 46875; const int frames = atoi(a[4]);
-	auto& T = *new Vstatus_video; T.program_no = 7 * 128 + 42; const char* nm = argv_name(); for(int i = 0; i < 10; ++i) { const int b = 72 - 8 * i; T.program_name[b / 32] |= uint32_t(nm[i]) << (b % 32); } if(getenv("PROG")) T.program_no = atoi(getenv("PROG")); T.edited = getenv("ED") != nullptr; T.model = getenv("MODEL") ? getenv("MODEL")[0] << 8 | getenv("MODEL")[1] : 0x2020; T.midi_channel = getenv("CH") ? atoi(getenv("CH")) : 0; if(getenv("MSG")) { T.msg_on = 1; for(int i = 0; i < 16; ++i) { const int b = 120 - 8 * i; T.msg[b / 32] |= uint32_t(getenv("MSG")[i]) << (b % 32); } } T.running = 1; T.rom_loaded = 1; std::vector<uint8_t> img, last; bool pv = false; int fr = 0; size_t k = from; uint64_t cyc = 0;
-	std::vector<int16_t> hist; auto* r = T.rootp; int st0 = 0; uint64_t t0 = 0, dur = 0;
-	while(fr < frames)
-	{
-		T.strobe = cyc % 1536 == 0; if(T.strobe && k < n) { T.l = int16_t(s[2 * k] * 32767); T.r_in = int16_t(s[2 * k + 1] * 32767); ++k; hist.push_back((int16_t(T.l) + int16_t(T.r_in)) >> 1); }
-		static bool sent = false; T.cc_valid = 0; if(fr == frames - 3 && !sent && getenv("CC")) { int n, v; sscanf(getenv("CC"), "%d,%d", &n, &v); T.cc_num = n; T.cc_val = v; T.cc_valid = 1; sent = true; }
-		T.midi = fr == frames - 2; T.clk = 1; T.eval(); T.clk = 0; T.eval(); ++cyc;
-		const int st = r->status_video__DOT__spectrum__DOT__st; if(st && !st0) { t0 = cyc; if(fr < frames - 1) { FILE* q = fopen("out/fft_in.bin", "wb"); fwrite(&hist[hist.size() >= 2048 ? hist.size() - 2048 : 0], 2, 2048, q); fclose(q); } }
-		if(st == 3 && st0 == 2 && fr < frames - 1) { FILE* q = fopen("out/fft_out.bin", "wb"); for(int i = 0; i < 1024; ++i) { const uint64_t v = r->status_video__DOT__spectrum__DOT__work__DOT__mem[i]; const int64_t re = int64_t(v << 10) >> 37, im = int64_t(v << 37) >> 37; const double z[2] = {double(re), double(im)}; fwrite(z, 8, 2, q); } fclose(q); }
-#define S(x) (unsigned long long)r->status_video__DOT__spectrum__DOT__##x
-		static int dbg = 0; if(getenv("BARS") && st == 3 && fr == 5 && dbg++ < 20) printf("ph %llu aa %llu bin %llu bend %llu qa %llx ma %llu mi %llu mag %llu lg %llu best %llu c %llu\n", S(ph), S(aa), S(bin), S(bend), S(qa), S(ma), S(mi), S(mag), S(lg), S(best), S(c));
-		if(!st && st0) dur = cyc - t0; st0 = st;
-		if(T.ce_pix) { if(T.vs && !pv) { ++fr; if(img.size() == 640 * 480 * 3) last = img; img.clear(); } pv = T.vs; if(T.de) { img.push_back(T.r); img.push_back(T.g); img.push_back(T.b); } }
+#include <string>
+#include "Vtop.h"
+static Vtop* T;
+static uint64_t cyc = 0;
+static const char* text = "Waldorf Microwave XT  Version 2.33     | Play Multi  002  |  Mode   |Main Vol. |";
+static void tick() {
+	T->clk = 1; T->eval();
+	T->lcd_rd = T->lcd_ra < 80 ? text[T->lcd_ra] : ' ';
+	T->clk = 0; T->eval(); ++cyc;
+}
+struct Res { std::vector<uint32_t> img; int w = 0, h = 0; };
+static int fails = 0;
+#define CHECK(c, ...) do { if(!(c)) { printf("FAIL: " __VA_ARGS__); printf("\n"); ++fails; } } while(0)
+// runs until n vertical syncs; records per field: lines (hsync count), pixels per line, positions of vsync relative to hsync
+static Res run(int il) {
+	T->il = il;
+	// let the mode take effect (changes at a frame end) and two frames settle
+	int vsn = 0; int pvs = T->vs;
+	while(vsn < 4) { tick(); if(T->ce_pix) { if(T->vs && !pvs) ++vsn; pvs = T->vs; } }
+	Res r; r.w = 640; r.h = 480; r.img.assign(640 * 480, 0xff00ff);
+	int phs = T->hs; pvs = T->vs; int pde = T->de;
+	uint64_t lastHs = 0, lastVsCyc = 0; std::vector<uint64_t> hsCyc;
+	int fields = 0, line = -1, x = 0, f1 = 0, deLines = 0;
+	std::vector<double> vsPhase; std::vector<int> deCount, f1s, hsPer;
+	while(fields < 3) {
+		tick();
+		if(!T->ce_pix) continue;
+		if(T->hs && !phs) { if(lastHs) hsPer.push_back(int(cyc - lastHs)); lastHs = cyc; hsCyc.push_back(cyc); }
+		if(T->vs && !pvs) {
+			// phase of the vsync start relative to the last hsync, in lines
+			vsPhase.push_back(double(cyc - lastHs) / (il ? 764 * 6 : 764 * 3));
+			if(fields > 0) deCount.push_back(deLines);
+			++fields; line = -1; deLines = 0;
+			if(lastVsCyc) printf("  field length %.2f lines\n", double(cyc - lastVsCyc) / (il ? 764 * 6 : 764 * 3));
+			lastVsCyc = cyc;
+		}
+		if(T->de && !pde) { ++line; x = 0; ++deLines; f1 = T->f1; if(line == 0 && fields > 0) f1s.push_back(f1); }
+		if(T->de && fields > 0 && fields < 3) {
+			int y = il ? line * 2 + (f1 ? 0 : 1) : line;
+			if(y < 480 && x < 640) r.img[y * 640 + x] = (T->r << 16) | (T->g << 8) | T->b;
+			++x;
+		}
+		phs = T->hs; pvs = T->vs; pde = T->de;
 	}
-	if(getenv("BARS")) { for(int i = 0; i < 96; i += 6) printf("%d ", (int)r->status_video__DOT__spectrum__DOT__bars[i]); printf("\nmag %llu lg %d best %d bin %d c %d sc %d\n", (unsigned long long)r->status_video__DOT__spectrum__DOT__mag, (int)r->status_video__DOT__spectrum__DOT__lg, (int)r->status_video__DOT__spectrum__DOT__best, (int)r->status_video__DOT__spectrum__DOT__bin, (int)r->status_video__DOT__spectrum__DOT__c, (int)r->status_video__DOT__sc); }
-	f = fopen(a[2], "wb"); fprintf(f, "P6 640 480 255\n"); fwrite(last.data(), 1, last.size(), f); fclose(f); printf("%d frames, picture %zu bytes, FFT + columns %.2f ms\n", fr, last.size(), dur / 72000.0);
+	int hmin = 1 << 30, hmax = 0; for(int p : hsPer) { hmin = std::min(hmin, p); hmax = std::max(hmax, p); }
+	printf(" il=%d: line %d..%d clocks = %.3f kHz; active lines per field", il, hmin, hmax, 72e3 / hmin);
+	for(int d : deCount) printf(" %d", d);
+	printf("; vsync phase"); for(double p : vsPhase) printf(" %.3f", p);
+	printf("; F1"); for(int f : f1s) printf(" %d", f);
+	printf("\n");
+	CHECK(hmin == hmax, "hsync period varies");
+	CHECK(hmin == (il ? 764 * 6 : 764 * 3), "line length");
+	for(int d : deCount) CHECK(d == (il ? 240 : 480), "active lines %d", d);
+	if(il) {
+		CHECK(vsPhase.size() >= 3, "fields");
+		for(size_t i = 1; i < vsPhase.size(); ++i) CHECK(std::abs(std::abs(vsPhase[i] - vsPhase[i - 1]) - 0.5) < 0.01, "vsyncs not half a line apart");
+		CHECK(f1s.size() >= 2 && f1s[0] != f1s[1], "F1 does not alternate");
+	}
+	return r;
+}
+static void ppm(const char* fn, const Res& r) {
+	FILE* f = fopen(fn, "wb"); fprintf(f, "P6 %d %d 255\n", r.w, r.h);
+	for(uint32_t p : r.img) { uint8_t b[3] = { uint8_t(p >> 16), uint8_t(p >> 8), uint8_t(p) }; fwrite(b, 1, 3, f); }
+	fclose(f);
+}
+int main(int argc, char** argv) {
+	T = new Vtop; T->il = 0; T->clk = 0; T->eval();
+	std::string name = argc > 1 ? argv[1] : "video";
+	Res p = run(0);
+	Res i = run(1);
+	Res p2 = run(0);
+	ppm((name + "_p.ppm").c_str(), p); ppm((name + "_i.ppm").c_str(), i);
+	int diff = 0; for(size_t k = 0; k < p.img.size(); ++k) if(p.img[k] != i.img[k]) ++diff;
+	int diff2 = 0; for(size_t k = 0; k < p.img.size(); ++k) if(p.img[k] != p2.img[k]) ++diff2;
+	int lit = 0; for(uint32_t c : p.img) if(c != p.img[0]) ++lit;
+	printf(" %d pixels differ between progressive and interlaced, %d after switching back, %d pixels not background\n", diff, diff2, lit);
+	CHECK(diff == 0, "pictures differ"); CHECK(diff2 == 0, "switching back"); CHECK(lit > 1000, "empty picture");
+	printf(fails ? "%s: %d FAILS\n" : "%s: OK\n", name.c_str(), fails);
+	return fails ? 1 : 0;
 }

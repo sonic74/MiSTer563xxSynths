@@ -19,7 +19,6 @@ assign {UART_RTS, UART_DTR} = '1;
 assign {SD_SCK, SD_MOSI, SD_CS} = 'Z;
 assign {SDRAM_DQ, SDRAM_A, SDRAM_BA, SDRAM_CLK, SDRAM_CKE, SDRAM_DQML, SDRAM_DQMH, SDRAM_nWE, SDRAM_nCAS, SDRAM_nRAS, SDRAM_nCS} = 'Z;
 assign VGA_SL = 0;
-assign VGA_F1 = 0;
 assign VGA_SCALER = 0;
 assign VGA_DISABLE = 0;
 assign HDMI_FREEZE = 0;
@@ -43,6 +42,7 @@ localparam CONF_STR = {
 	"T[4],Next bank;",
 	"O[8:5],Program change channel,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16;",
 	"O[10:9],Knobs,Direct,No jump,Relative 1/127,Relative 65/63;",
+	"O[13],Video,31 kHz (VGA/HDMI),15 kHz interlaced;",
 	"-;",
 	"R[0],Reset;",
 	"J1,Next program,Previous program,Program +10,Program -10,Next bank;",
@@ -149,7 +149,7 @@ assign AUDIO_MIX = 0;
 
 assign CLK_VIDEO = clk_sys;
 mw_video mw_video (
-	.clk(clk_sys), .ce_pix(CE_PIXEL), .hs(VGA_HS), .vs(VGA_VS), .de(VGA_DE), .r(VGA_R), .g(VGA_G), .b(VGA_B),
+	.clk(clk_sys), .il(status[13]), .ce_pix(CE_PIXEL), .hs(VGA_HS), .vs(VGA_VS), .de(VGA_DE), .f1(VGA_F1), .r(VGA_R), .g(VGA_G), .b(VGA_B),
 	.lcd_ra, .lcd_rd, .leds, .midi(rx_valid), .rom_bad, .rom_loaded
 );
 assign LED_USER = rx_valid | ioctl_download;

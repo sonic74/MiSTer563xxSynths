@@ -1,8 +1,9 @@
-// Status screen, 640x480 at about 60 Hz: program number, MIDI activity, output level, waveform, spectrum
+// Status screen, 640x480 at about 60 Hz (progressive or interlaced, see vid_timing.sv): program number, MIDI activity, output level, waveform, spectrum
 module status_video (
-	input  logic        clk,                      // 72 MHz, pixel rate 24 MHz
+	input  logic        clk,                      // 72 MHz
+	input  logic        il,                       // interlaced 15 kHz
 	output logic        ce_pix,
-	output logic        hs, vs, de,
+	output logic        hs, vs, de, f1,
 	output logic [7:0]  r, g, b,
 	input  logic [10:0] program_no,
 	input  logic [79:0] program_name,         // 10 characters
@@ -17,16 +18,8 @@ module status_video (
 	input  logic        strobe,
 	input  logic [15:0] l, r_in
 );
-	logic [1:0] div; logic [9:0] h, v;
-	localparam HT = 10'd764, VT = 10'd524;
-	wire frame_end = ce_pix && h == HT - 1 && v == VT - 1;
-	always_ff @(posedge clk) begin
-		div <= (div == 2'd2) ? 2'd0 : div + 2'd1; ce_pix <= (div == 2'd0);
-		if (ce_pix) begin
-			h <= (h == HT - 1) ? 10'd0 : h + 10'd1;
-			if (h == HT - 1) v <= (v == VT - 1) ? 10'd0 : v + 10'd1;
-		end
-	end
+	logic [9:0] h, v; logic hs_c, vs_c, de_c, frame_end;
+	vid_timing timing (.clk, .il, .ce_pix, .h, .v, .hs(hs_c), .vs(vs_c), .de(de_c), .f1, .frame_end);
 	// peak meters (decay once per video frame), MIDI lamp
 	logic [15:0] pl, pr; logic [4:0] lamp;
 	wire [15:0] al = l[15] ? ~l : l, ar = r_in[15] ? ~r_in : r_in;
@@ -59,9 +52,10 @@ module status_video (
 			cs <= cs + 2'd1;
 			if (cs == 2'd3) begin if (cd == 3'd5) begin cd <= 3'd0; if (cc_ != 5'd31) cc_ <= cc_ + 5'd1; end else cd <= cd + 3'd1; end
 		end
-		if (h == 10'd0) begin
-			if (v == LY) begin vin <= 1'b1; row <= 1'b0; rd <= 4'd0; rs <= 2'd0; end
-			else begin rs <= rs + 2'd1; if (rs == 2'd3) begin if (rd == 4'd8) begin rd <= 4'd0; row <= 1'b1; if (row) vin <= 1'b0; end else rd <= rd + 4'd1; end end
+		if (h == 10'd0) begin                                                    // from v: lines come in steps of 2 in interlace mode
+			logic [9:0] dy; logic [7:0] q;
+			dy = v - LY; q = dy[9:2];
+			vin <= v >= LY && q < 8'd18; row <= q >= 8'd9; rd <= 4'(q >= 8'd9 ? q - 8'd9 : q); rs <= dy[1:0];
 		end
 	end
 	wire [7:0] bank = 8'h41 + {4'd0, program_no[10:7]} + ((program_no[10:7] == 4'd10) ? 8'd10 : 8'd0) + (edited ? 8'h20 : 8'h00);   // A-J, U
@@ -126,9 +120,7 @@ module status_video (
 	wire grid = (in_w && v == 10'd198) || (in_s && up[4:0] == 5'd0);
 
 	always_ff @(posedge clk) if (ce_pix) begin
-		de <= (h < 10'd640) && (v < 10'd480);
-		hs <= (h >= 10'd656) && (h < 10'd720);
-		vs <= (v >= 10'd490) && (v < 10'd492);
+		de <= de_c; hs <= hs_c; vs <= vs_c;
 		{r, g, b} <= rom_bad ? 24'h600000 : !rom_loaded ? 24'h303000 : 24'h080818;
 		if (grid) {r, g, b} <= 24'h1c2440;
 		if (frame) {r, g, b} <= 24'h304060;

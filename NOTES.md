@@ -152,3 +152,10 @@
 - Firmware image: the two halves interleaved, games/MicrowaveXT/boot.rom. Plays on hardware since 2026-12-30.
 - Pitfalls: pkill -f matches the own shell; Quartus 17 does not take localparam in a parameter port list; a .qsf without a newline at the end swallows
   an appended line.
+
+## 15 kHz interlace (both cores)
+rtl/vid_timing.sv: progressive 764x524 at 24 MHz pixels, or interlaced 764 x 262.5 at 12 MHz pixels (15.707 kHz). Top field = even lines, 263 lines,
+vsync half a line later; bottom field 262 lines. v = 2 * line + field, so the drawing code is shared; per-line counters in status_video and mw_video
+are now computed from v. VGA_F1 = 1 in the top field (MiSTer's ascal writes the field with F1 = 0 to the odd lines). OSD O[13] in both cores.
+sim/run_video.sh: frame rebuilt from the sync signals equals the progressive one; progressive output byte-identical to the previous version.
+1-pixel horizontal lines (Virus scope grid, zero line) will flicker at 30 Hz on a CRT.

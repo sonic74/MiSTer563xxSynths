@@ -1,27 +1,21 @@
-// Screen of the Microwave core, 640x480 at about 60 Hz: the 2 x 40 character LCD of the front panel (5x8 dots, HD44780 font),
+// Screen of the Microwave core, 640x480 at about 60 Hz (progressive or interlaced, see vid_timing.sv): the 2 x 40 character LCD of the front panel (5x8 dots, HD44780 font),
 // the LEDs below it, a MIDI lamp. Background red: wrong firmware file, dark yellow: no firmware.
 module mw_video (
-	input  logic        clk,                      // 72 MHz, pixel rate 24 MHz
+	input  logic        clk,                      // 72 MHz
+	input  logic        il,                       // interlaced 15 kHz
 	output logic        ce_pix,
-	output logic        hs, vs, de,
+	output logic        hs, vs, de, f1,
 	output logic [7:0]  r, g, b,
 	output logic [6:0]  lcd_ra,
 	input  logic [7:0]  lcd_rd,
 	input  logic [31:0] leds,
 	input  logic        midi, rom_bad, rom_loaded
 );
-	logic [1:0] div; logic [9:0] h, v;
-	localparam HT = 10'd764, VT = 10'd524;
-	always_ff @(posedge clk) begin
-		div <= (div == 2'd2) ? 2'd0 : div + 2'd1; ce_pix <= (div == 2'd0);
-		if (ce_pix) begin
-			h <= (h == HT - 1) ? 10'd0 : h + 10'd1;
-			if (h == HT - 1) v <= (v == VT - 1) ? 10'd0 : v + 10'd1;
-		end
-	end
+	logic [9:0] h, v; logic hs_c, vs_c, de_c, frame_end;
+	vid_timing timing (.clk, .il, .ce_pix, .h, .v, .hs(hs_c), .vs(vs_c), .de(de_c), .f1, .frame_end);
 	logic [4:0] lamp;
 	always_ff @(posedge clk) begin
-		if (ce_pix && h == 0 && v == 0 && lamp != 0) lamp <= lamp - 5'd1;
+		if (frame_end && lamp != 0) lamp <= lamp - 5'd1;
 		if (midi) lamp <= 5'd8;
 	end
 	(* ramstyle = "M10K" *) logic [4:0] font [1024];
@@ -31,15 +25,17 @@ module mw_video (
 	localparam X0 = 10'd80, Y0 = 10'd200;
 	wire in_lcd = h >= X0 && h < X0 + 10'd480 && v >= Y0 && v < Y0 + 10'd54;
 	// column and pixel within the character counted along the line, dot row along the frame
-	logic [5:0] col; logic [3:0] cx; logic line; logic [4:0] ry; logic [1:0] r3; logic [2:0] dotrow;
+	logic [5:0] col; logic [3:0] cx; logic line; logic [4:0] ry; logic [2:0] dotrow;
 	always_ff @(posedge clk) if (ce_pix) begin
 		if (h == X0 - 10'd1) begin col <= 6'd0; cx <= 4'd0; end
 		else if (cx == 4'd11) begin cx <= 4'd0; col <= col + 6'd1; end
 		else cx <= cx + 4'd1;
-		if (h == HT - 1) begin
-			if (v == Y0 - 10'd1) begin line <= 1'b0; ry <= 5'd0; r3 <= 2'd0; dotrow <= 3'd0; end
-			else if (ry == 5'd26) begin line <= 1'b1; ry <= 5'd0; r3 <= 2'd0; dotrow <= 3'd0; end
-			else begin ry <= ry + 5'd1; if (r3 == 2'd2) begin r3 <= 2'd0; dotrow <= dotrow + 3'd1; end else r3 <= r3 + 2'd1; end
+		if (h == 10'd0) begin                                          // from v: lines come in steps of 2 in interlace mode
+			logic [9:0] dy; logic [4:0] y; logic [9:0] m;
+			dy = v - Y0;
+			y = 5'(dy >= 10'd27 ? dy - 10'd27 : dy);
+			m = {5'd0, y} * 10'd11;                                    // y / 3 for y < 27
+			line <= dy >= 10'd27; ry <= y; dotrow <= 3'(m[9:5]);
 		end
 	end
 	assign lcd_ra = {line ? 7'd40 : 7'd0} + {1'b0, col};
@@ -65,13 +61,11 @@ module mw_video (
 	wire in_midi = v >= 10'd150 && v < 10'd166 && h >= 10'd540 && h < 10'd556;
 
 	always_ff @(posedge clk) if (ce_pix) begin
-		hs <= !(h >= 10'd656 && h < 10'd752);
-		vs <= !(v >= 10'd490 && v < 10'd492);
-		de <= h < 10'd640 && v < 10'd480;
+		hs <= hs_c; vs <= vs_c; de <= de_c;
 		{r, g, b} <= !rom_loaded ? (rom_bad ? 24'h600000 : 24'h303000) : 24'h101018;
 		if (in_lcd) {r, g, b} <= dot ? 24'h102010 : 24'h80c040;
 		if (in_led) {r, g, b} <= leds[ledn] ? 24'hff3020 : 24'h301010;
 		if (in_midi) {r, g, b} <= lamp != 0 ? 24'h20ff20 : 24'h103010;
-		if (!(h < 10'd640 && v < 10'd480)) {r, g, b} <= 24'd0;
+		if (!de_c) {r, g, b} <= 24'd0;
 	end
 endmodule

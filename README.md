@@ -58,6 +58,10 @@ Not implemented: multi mode, SysEx input over MIDI (load files instead), the voc
 For the tests run `tools/setup_ref.sh` once (fetches gearmulator). `sim/run_cosim.sh`: DSP against gearmulator, instruction by instruction. `sim/run_core.sh 1.3`: sound of the whole
 core. `sim/run_files.sh [bank|knob|send]`: files, saving, knobs, MIDI output. Details and history: [NOTES.md](NOTES.md).
 
+## Video
+OSD *Video*: 31 kHz (640x480, 60 Hz, for VGA and HDMI) or 15 kHz interlaced (640x480i, 15.7 kHz, 59.8 Hz, for TVs and 15 kHz monitors;
+analog output with `vga_scaler=0`; HDMI deinterlaces). Both cores. Test: `sim/run_video.sh`.
+
 ## Waldorf Microwave II / XT (second core, work in progress)
 The same repository has a second core, `MicrowaveXT`: the original Microwave II / XT firmware (OS 2.33) on an own CPU32 core (the 68331's processor) and
 the DSP56303 of the Virus core, with the 68331's timers, serial port and front panel controller. Single sounds and multis, 10 voices, no voice expansion.
