@@ -145,3 +145,10 @@
 - Never publish firmware or data derived from it (.gitignore). No release if timing fails (build.sh). Commit after every working step.
 - MiSTer: do not disturb a running core without asking, write to the SD card only when necessary (sounds: only when the user saves).
 - Decided against: Virus B/C/TI for now, S/PDIF or own Linux audio, controller remapping, a 8051 with the original panel software. Next synth: docs/MICROWAVE.md
+
+## Microwave II / XT core (details: docs/MICROWAVE.md)
+- Own CPU32 core (rtl/cpu32, identical with Musashi for 60 M instructions: sim/run_mw_cpu.sh), DSP with DMA and host commands (bit-identical replay:
+  sim/run_mw_dsp.sh), 68331 peripherals, front panel, HI08 with bootstrap (rtl/mw), whole core: sim/run_mw_sys.sh, MiSTer: PROJ=MicrowaveXT ./build.sh.
+- Firmware image: the two halves interleaved, games/MicrowaveXT/boot.rom. Plays on hardware since 2026-12-30.
+- Pitfalls: pkill -f matches the own shell; Quartus 17 does not take localparam in a parameter port list; a .qsf without a newline at the end swallows
+  an appended line.

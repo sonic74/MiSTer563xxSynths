@@ -79,7 +79,7 @@ rtl/cpu32/cpu32.sv + cpu32_exec.svh, own core. `sim/run_mw_cpu.sh [instructions]
 - **60 M instructions identical** (35.5 M data accesses, 4448 interrupts; boot, notes, controllers, program changes, SysEx, multi mode). 9.8 clocks per
   instruction without wait states (7.4 MIPS at 72 MHz).
 
-### 5. Whole core and MiSTer (in progress)
+### 5. Whole core and MiSTer (first version runs on hardware)
 - rtl/mw/mw_core.sv: cpu32, 64 KB RAM (the firmware uses $0-$ffff and a few bytes at $10000 at boot, for code that reprograms the chip selects),
   ROM port (16 bit words), mw_uc_periph (SIM, GPT, QSM after gearmulator's models, interrupts level sensitive), mw_pic (front panel controller on
   the QSPI: LCD 2 x 40, LEDs, buttons and encoders), mw_hdi (the 68331 side of the HI08 with the DSP bootstrap: length, address, program) and mw_dsp.
@@ -96,3 +96,9 @@ rtl/cpu32/cpu32.sv + cpu32_exec.svh, own core. `sim/run_mw_cpu.sh [instructions]
   register file has two write ports: about 7 K ALMs, still identical with Musashi for 60 M instructions. Whole core 29.9 K ALMs (71 %).
   Block RAM was 617 of 553: 68331 RAM 64 KB, ROM cache 8 KB, MiSTer options DISABLE_ADAPTIVE/YC/ALSA, wave memory 8 bit + flag (the DSP test
   replay is still bit-identical with it) -> 490. The fitter still fails on single LAB inputs; trying seeds and aggressive routability.
+- Timing met at 72 MHz (seed 1, 30.1 K ALMs, 490 M10K): the CPU32 steps on every second clock (multicycle paths in MicrowaveXT.sdc), the screen
+  counts characters instead of dividing, DMA register writes reach the DMA one clock later. releases/MicrowaveXT_20261230.rbf.
+- **HARDWARE TEST 2026-12-30: plays** (core in _Other, boot.rom in games/MicrowaveXT, MIDI from a USB keyboard through MidiLink; user confirmed sound).
+  The MiSTer is reachable as MiSTer.speedport.ip (root, default password).
+- Open: buttons and encoders (mw_pic has the inputs), saving to flash (Am29F010 commands), MIDI out not tried, multi/single mode choice in the OSD,
+  the whole-core simulation with the half rate CPU not rerun yet.
