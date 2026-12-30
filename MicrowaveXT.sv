@@ -37,7 +37,15 @@ localparam CONF_STR = {
 	"-;",
 	"F1,ROM,Load firmware;",
 	"-;",
+	"O[3],Mode,Single,Multi;",
+	"T[1],Next program;",
+	"T[2],Previous program;",
+	"T[4],Next bank;",
+	"O[8:5],Program change channel,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16;",
+	"-;",
 	"R[0],Reset;",
+	"J1,Next program,Previous program,Program +10,Program -10,Next bank;",
+	"jn,A,B,X,Y,Start;",
 	"V,v",`BUILD_DATE
 };
 
@@ -46,13 +54,15 @@ pll pll (.refclk(CLK_50M), .rst(1'b0), .outclk_0(clk_sys), .locked(pll_locked));
 
 wire [127:0] status;
 wire   [1:0] buttons;
+wire  [31:0] joystick_0;
+wire  [10:0] ps2_key;
 wire         ioctl_download, ioctl_wr, ioctl_wait;
 wire  [26:0] ioctl_addr;
 wire   [7:0] ioctl_dout;
 wire  [15:0] ioctl_index;
 hps_io #(.CONF_STR(CONF_STR)) hps_io (
 	.clk_sys(clk_sys), .HPS_BUS(HPS_BUS), .EXT_BUS(), .gamma_bus(),
-	.buttons(buttons), .status(status), .status_menumask(16'd0),
+	.buttons(buttons), .joystick_0(joystick_0), .ps2_key(ps2_key), .status(status), .status_menumask(16'd0),
 	.ioctl_download(ioctl_download), .ioctl_index(ioctl_index), .ioctl_wr(ioctl_wr), .ioctl_addr(ioctl_addr), .ioctl_dout(ioctl_dout), .ioctl_wait(ioctl_wait)
 );
 
@@ -77,7 +87,43 @@ mw_rom mw_rom (
 // MIDI
 wire       rx_valid, tx_valid;
 wire [7:0] rx_data, tx_data;
-uart_rx #(.CLK_HZ(72_000_000)) midi_in (.clk(clk_sys), .rst(core_rst), .rx(UART_RXD), .data(rx_data), .valid(rx_valid));
+wire       u_valid;
+wire [7:0] u_data;
+uart_rx #(.CLK_HZ(72_000_000)) midi_in (.clk(clk_sys), .rst(core_rst), .rx(UART_RXD), .data(u_data), .valid(u_valid));
+
+// sound selection: gamepad, keyboard (arrows, page up/down, B) and OSD become bank select + program change; the mode from the OSD is sent
+// as a mode dump when it changes and once after the firmware has started
+reg [4:1] trg;
+always @(posedge clk_sys) trg <= status[4:1];
+wire       step_valid, bank_btn;
+wire [7:0] step;
+prog_buttons #(.CLK_HZ(72_000_000)) prog_buttons (
+	.clk(clk_sys), .rst(core_rst), .joy(joystick_0), .ps2_key(ps2_key),
+	.osd_next(status[1] & ~trg[1]), .osd_prev(status[2] & ~trg[2]), .step_valid(step_valid), .step(step), .bank_next(bank_btn),
+	.osd_save(1'b0), .save_req()
+);
+reg        mode_q;
+reg [28:0] boot_t;
+reg        mode_send;
+always @(posedge clk_sys) begin
+	mode_send <= 1'b0;
+	mode_q <= status[3];
+	if (mode_q != status[3]) mode_send <= 1'b1;
+	if (core_rst) boot_t <= 29'd0;
+	else if (boot_t != 29'h1fffffff) begin boot_t <= boot_t + 1'd1; if (boot_t == 29'd288_000_000) mode_send <= 1'b1; end   // 4 s
+end
+wire        msg_req, msg_ack;
+wire  [3:0] msg_len;
+wire [63:0] msg;
+mw_prog mw_prog (
+	.clk(clk_sys), .rst(core_rst), .step_valid, .step, .bank_next(bank_btn | (status[4] & ~trg[4])),
+	.single(mode_send & ~status[3]), .multi(mode_send & status[3]), .channel(status[8:5]),
+	.prog_no(), .bank(), .msg_req, .msg_len, .msg, .msg_ack
+);
+mw_midi_merge #(.CLK_HZ(72_000_000)) midi_merge (
+	.clk(clk_sys), .rst(core_rst), .in_valid(u_valid), .in_data(u_data),
+	.msg_req, .msg_len, .msg, .msg_ack, .out_valid(rx_valid), .out_data(rx_data)
+);
 mw_uart_tx #(.CLK_HZ(72_000_000)) midi_out (.clk(clk_sys), .rst(core_rst), .valid(tx_valid), .data(tx_data), .tx(UART_TXD));
 
 wire  [6:0] lcd_ra;

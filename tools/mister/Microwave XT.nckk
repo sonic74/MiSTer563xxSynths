@@ -1,0 +1,1293 @@
+<?xml version="1.0"?>
+<ni-controller-midi-map version="1">
+  <midi-map type="KompleteKontrol" name="Microwave XT" port="internal">
+    <footswitchContinuous>0</footswitchContinuous>
+    <wrapmode>0</wrapmode>
+    <controls>
+      <button version="1" id="ButtonArp">
+        <disabled />
+        <controller>46</controller>
+        <channel>0</channel>
+        <off>0</off>
+        <on>127</on>
+        <behavior onIfDown="on">toggle</behavior>
+        <reaction>ondown</reaction>
+      </button>
+      <button version="1" id="ButtonKeys">
+        <disabled />
+        <controller>45</controller>
+        <channel>0</channel>
+        <off>0</off>
+        <on>127</on>
+        <behavior onIfDown="on">toggle</behavior>
+        <reaction>ondown</reaction>
+      </button>
+      <button version="1" id="ButtonTstLeft">
+        <note>0</note>
+        <channel>0</channel>
+        <off>0</off>
+        <on>127</on>
+        <behavior onIfDown="on">gate</behavior>
+        <reaction>ondown</reaction>
+      </button>
+      <button version="1" id="ButtonTstRight">
+        <note>1</note>
+        <channel>0</channel>
+        <off>0</off>
+        <on>127</on>
+        <behavior onIfDown="on">gate</behavior>
+        <reaction>ondown</reaction>
+      </button>
+      <pedal version="1" id="FSwPedal">
+        <controller>64</controller>
+        <channel>0</channel>
+        <min>0</min>
+        <max>127</max>
+        <default>0</default>
+      </pedal>
+      <footswitch version="1" id="FSwRing">
+        <controller>65</controller>
+        <channel>0</channel>
+        <off>0</off>
+        <on>127</on>
+        <behavior onIfDown="on">gate</behavior>
+        <reaction>ondown</reaction>
+      </footswitch>
+      <footswitch version="1" id="FSwTip">
+        <controller>64</controller>
+        <channel>0</channel>
+        <off>0</off>
+        <on>127</on>
+        <behavior onIfDown="on">gate</behavior>
+        <reaction>ondown</reaction>
+      </footswitch>
+      <pedal version="1" id="Pedal">
+        <controller>7</controller>
+        <channel>0</channel>
+        <min>0</min>
+        <max>127</max>
+        <default>127</default>
+      </pedal>
+      <touchstrip version="1" id="TouchstripTstLeft">
+        <range>360</range>
+        <steps>20</steps>
+        <TouchstripMode>1</TouchstripMode>
+        <TouchstripWalls>1</TouchstripWalls>
+        <TouchstripGravity>13</TouchstripGravity>
+        <TouchstripFriction>6</TouchstripFriction>
+        <TouchstripSpringStrength>3</TouchstripSpringStrength>
+        <TouchstripLedMode>0</TouchstripLedMode>
+        <TouchstripSteps>3</TouchstripSteps>
+        <TouchstripDisplay>1</TouchstripDisplay>
+        <TouchstripRelative>0</TouchstripRelative>
+        <pitchbend />
+        <channel>0</channel>
+        <min>0</min>
+        <max>16383</max>
+        <default>8192</default>
+      </touchstrip>
+      <touchstrip version="1" id="TouchstripTstRight">
+        <range>360</range>
+        <steps>20</steps>
+        <TouchstripMode>0</TouchstripMode>
+        <TouchstripWalls>1</TouchstripWalls>
+        <TouchstripGravity>13</TouchstripGravity>
+        <TouchstripFriction>6</TouchstripFriction>
+        <TouchstripSpringStrength>3</TouchstripSpringStrength>
+        <TouchstripLedMode>0</TouchstripLedMode>
+        <TouchstripSteps>3</TouchstripSteps>
+        <TouchstripDisplay>0</TouchstripDisplay>
+        <TouchstripRelative>0</TouchstripRelative>
+        <controller>1</controller>
+        <channel>0</channel>
+        <min>0</min>
+        <max>127</max>
+        <default>0</default>
+      </touchstrip>
+    </controls>
+    <KnobsPages>
+      <current_index>0</current_index>
+      <KnobsPage name="Main">
+        <knob version="1" id="EndlessKnob1">
+          <name>Cutoff</name>
+          <controller>50</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>127</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob2">
+          <name>Reso</name>
+          <controller>56</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob3">
+          <name>Env Amt</name>
+          <controller>52</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>64</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>on</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob4">
+          <name>Wavetbl</name>
+          <controller>70</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob5">
+          <name>W1 Start</name>
+          <controller>71</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>63</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob6">
+          <name>W2 Start</name>
+          <controller>77</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>63</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob7">
+          <name>Amp Rel</name>
+          <controller>21</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob8">
+          <name>Volume</name>
+          <controller>57</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>96</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+      </KnobsPage>
+      <KnobsPage name="Osc">
+        <knob version="1" id="EndlessKnob1">
+          <name>O1 Oct</name>
+          <controller>33</controller>
+          <channel>0</channel>
+          <min>16</min>
+          <max>112</max>
+          <default>64</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>on</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob2">
+          <name>O1 Semi</name>
+          <controller>34</controller>
+          <channel>0</channel>
+          <min>52</min>
+          <max>76</max>
+          <default>64</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>on</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob3">
+          <name>O1 Detun</name>
+          <controller>35</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>64</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>on</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob4">
+          <name>O2 Oct</name>
+          <controller>38</controller>
+          <channel>0</channel>
+          <min>16</min>
+          <max>112</max>
+          <default>64</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>on</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob5">
+          <name>O2 Semi</name>
+          <controller>39</controller>
+          <channel>0</channel>
+          <min>52</min>
+          <max>76</max>
+          <default>64</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>on</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob6">
+          <name>O2 Detun</name>
+          <controller>40</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>64</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>on</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob7">
+          <name>O2 Sync</name>
+          <controller>41</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>1</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>32</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob8">
+          <name>O2 Link</name>
+          <controller>44</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>1</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>32</steps>
+          <bipolar>off</bipolar>
+        </knob>
+      </KnobsPage>
+      <KnobsPage name="Wave 1">
+        <knob version="1" id="EndlessKnob1">
+          <name>W1 Start</name>
+          <controller>71</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>63</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob2">
+          <name>W1 Phase</name>
+          <controller>72</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob3">
+          <name>W1 EnvAm</name>
+          <controller>73</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>64</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>on</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob4">
+          <name>W1 EnVel</name>
+          <controller>74</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>64</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>on</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob5">
+          <name>W1 KeyTr</name>
+          <controller>75</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>64</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob6">
+          <name>W1 Limit</name>
+          <controller>76</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>1</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>32</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob7">
+          <name>Mix W1</name>
+          <controller>45</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>96</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob8">
+          <name>Wavetbl</name>
+          <controller>70</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+      </KnobsPage>
+      <KnobsPage name="Wave 2">
+        <knob version="1" id="EndlessKnob1">
+          <name>W2 Start</name>
+          <controller>77</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>63</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob2">
+          <name>W2 Phase</name>
+          <controller>78</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob3">
+          <name>W2 EnvAm</name>
+          <controller>79</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>64</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>on</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob4">
+          <name>W2 EnVel</name>
+          <controller>80</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>64</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>on</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob5">
+          <name>W2 KeyTr</name>
+          <controller>81</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>64</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob6">
+          <name>W2 Limit</name>
+          <controller>82</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>1</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>32</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob7">
+          <name>W2 Link</name>
+          <controller>83</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>1</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>32</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob8">
+          <name>Mix W2</name>
+          <controller>46</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>96</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+      </KnobsPage>
+      <KnobsPage name="Mixer">
+        <knob version="1" id="EndlessKnob1">
+          <name>Mix W1</name>
+          <controller>45</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>96</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob2">
+          <name>Mix W2</name>
+          <controller>46</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>96</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob3">
+          <name>RingMod</name>
+          <controller>47</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob4">
+          <name>Noise</name>
+          <controller>48</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob5">
+          <name>F2 Cut</name>
+          <controller>60</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>127</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob6">
+          <name>F2 Type</name>
+          <controller>61</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>1</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>32</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob7">
+          <name>F2 KeyTr</name>
+          <controller>62</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>64</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob8">
+          <name>Pan</name>
+          <controller>10</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>64</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>on</bipolar>
+        </knob>
+      </KnobsPage>
+      <KnobsPage name="Filter">
+        <knob version="1" id="EndlessKnob1">
+          <name>Cutoff</name>
+          <controller>50</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>127</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob2">
+          <name>Reso</name>
+          <controller>56</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob3">
+          <name>F1 Type</name>
+          <controller>54</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>12</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>4</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob4">
+          <name>KeyTrack</name>
+          <controller>51</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>64</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob5">
+          <name>Env Amt</name>
+          <controller>52</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>64</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>on</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob6">
+          <name>Env Vel</name>
+          <controller>53</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>64</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>on</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob7">
+          <name>Amp KeyT</name>
+          <controller>55</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>64</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>on</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob8">
+          <name>Amp Vel</name>
+          <controller>58</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>64</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>on</bipolar>
+        </knob>
+      </KnobsPage>
+      <KnobsPage name="Filter Env">
+        <knob version="1" id="EndlessKnob1">
+          <name>F Attack</name>
+          <controller>14</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob2">
+          <name>F Decay</name>
+          <controller>15</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob3">
+          <name>F Sustain</name>
+          <controller>16</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>127</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob4">
+          <name>F Rel</name>
+          <controller>17</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob5">
+          <name>F Trig</name>
+          <controller>29</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>2</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>21</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob6">
+          <name>Glide Tp</name>
+          <controller>22</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>3</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>16</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob7">
+          <name>Glide Md</name>
+          <controller>23</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>1</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>32</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob8">
+          <name>Chorus</name>
+          <controller>12</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>1</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>32</steps>
+          <bipolar>off</bipolar>
+        </knob>
+      </KnobsPage>
+      <KnobsPage name="Amp Env">
+        <knob version="1" id="EndlessKnob1">
+          <name>A Attack</name>
+          <controller>18</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob2">
+          <name>A Decay</name>
+          <controller>19</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob3">
+          <name>A Sustain</name>
+          <controller>20</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>127</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob4">
+          <name>A Rel</name>
+          <controller>21</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob5">
+          <name>A Trig</name>
+          <controller>31</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>2</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>21</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob6">
+          <name>Volume</name>
+          <controller>57</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>96</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob7">
+          <name>Amp Vel</name>
+          <controller>58</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>64</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>on</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob8">
+          <name>Pan</name>
+          <controller>10</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>64</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>on</bipolar>
+        </knob>
+      </KnobsPage>
+      <KnobsPage name="Free Env">
+        <knob version="1" id="EndlessKnob1">
+          <name>Time 1</name>
+          <controller>85</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob2">
+          <name>Level 1</name>
+          <controller>86</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>127</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>on</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob3">
+          <name>Time 2</name>
+          <controller>87</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob4">
+          <name>Level 2</name>
+          <controller>88</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>64</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>on</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob5">
+          <name>Time 3</name>
+          <controller>89</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob6">
+          <name>Level 3</name>
+          <controller>90</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>127</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>on</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob7">
+          <name>Rel Time</name>
+          <controller>91</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob8">
+          <name>Rel Lev</name>
+          <controller>92</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>64</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>on</bipolar>
+        </knob>
+      </KnobsPage>
+      <KnobsPage name="LFO">
+        <knob version="1" id="EndlessKnob1">
+          <name>L1 Rate</name>
+          <controller>24</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>64</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob2">
+          <name>L1 Shape</name>
+          <controller>25</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>5</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>10</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob3">
+          <name>L1 Delay</name>
+          <controller>30</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob4">
+          <name>L1 Symm</name>
+          <controller>113</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>64</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>on</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob5">
+          <name>L2 Rate</name>
+          <controller>26</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>64</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob6">
+          <name>L2 Shape</name>
+          <controller>28</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>5</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>10</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob7">
+          <name>L2 Delay</name>
+          <controller>27</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob8">
+          <name>L2 Symm</name>
+          <controller>116</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>64</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>on</bipolar>
+        </knob>
+      </KnobsPage>
+      <KnobsPage name="LFO 2">
+        <knob version="1" id="EndlessKnob1">
+          <name>L1 Sync</name>
+          <controller>112</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>3</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>16</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob2">
+          <name>L1 Human</name>
+          <controller>114</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob3">
+          <name>L2 Sync</name>
+          <controller>115</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>3</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>16</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob4">
+          <name>L2 Human</name>
+          <controller>117</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob5">
+          <name>L2 Phase</name>
+          <controller>118</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob6">
+          <name>FE Trig</name>
+          <controller>93</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>2</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>21</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob7">
+          <name>O1 Bend</name>
+          <controller>36</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>122</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob8">
+          <name>O1 KeyTr</name>
+          <controller>37</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>76</max>
+          <default>48</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+      </KnobsPage>
+      <KnobsPage name="Arp">
+        <knob version="1" id="EndlessKnob1">
+          <name>Arp Mode</name>
+          <controller>102</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>2</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>21</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob2">
+          <name>Range</name>
+          <controller>103</controller>
+          <channel>0</channel>
+          <min>1</min>
+          <max>10</max>
+          <default>1</default>
+          <range>360</range>
+          <steps>6</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob3">
+          <name>Clock</name>
+          <controller>104</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>15</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>4</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob4">
+          <name>Tempo</name>
+          <controller>105</controller>
+          <channel>0</channel>
+          <min>1</min>
+          <max>127</max>
+          <default>64</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob5">
+          <name>Dir</name>
+          <controller>106</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>3</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>16</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob6">
+          <name>Pattern</name>
+          <controller>107</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>16</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>3</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob7">
+          <name>Order</name>
+          <controller>108</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>3</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>16</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob8">
+          <name>Velocity</name>
+          <controller>109</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>1</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>32</steps>
+          <bipolar>off</bipolar>
+        </knob>
+      </KnobsPage>
+      <KnobsPage name="Sound">
+        <knob version="1" id="EndlessKnob1">
+          <name>O2 Bend</name>
+          <controller>42</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>122</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob2">
+          <name>O2 KeyTr</name>
+          <controller>43</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>76</max>
+          <default>48</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob3">
+          <name>Arp Rst</name>
+          <controller>110</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>1</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>32</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob4">
+          <name>ArpLen</name>
+          <controller>111</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>15</max>
+          <default>15</default>
+          <range>360</range>
+          <steps>4</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob5">
+          <name>F Env Vl</name>
+          <controller>53</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>64</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>on</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob6">
+          <name>Volume</name>
+          <controller>57</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>96</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob7">
+          <name>Bank</name>
+          <controller>32</controller>
+          <channel>0</channel>
+          <min>0</min>
+          <max>1</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>32</steps>
+          <bipolar>off</bipolar>
+        </knob>
+        <knob version="1" id="EndlessKnob8">
+          <name>Program</name>
+          <program />
+          <channel>0</channel>
+          <min>0</min>
+          <max>127</max>
+          <default>0</default>
+          <range>360</range>
+          <steps>20</steps>
+          <bipolar>off</bipolar>
+        </knob>
+      </KnobsPage>
+    </KnobsPages>
+    <KeyZones>
+      <KeyZone id="Key Zone 1">
+        <lowerKey>0</lowerKey>
+        <upperKey>127</upperKey>
+        <velocityCurve>3</velocityCurve>
+        <transpose>0</transpose>
+        <color-index>1</color-index>
+        <channel>0</channel>
+        <ledMode>3</ledMode>
+      </KeyZone>
+    </KeyZones>
+  </midi-map>
+</ni-controller-midi-map>
