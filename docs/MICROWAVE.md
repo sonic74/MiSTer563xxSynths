@@ -155,3 +155,13 @@ rtl/cpu32/cpu32.sv + cpu32_exec.svh, own core. `sim/run_mw_cpu.sh [instructions]
   "1.8:f0,3e,0e,00,17,00,f7 2.3:c0,05 2.7:b0,32,63"`: sound A006 with cutoff 99 is saved (1 block), gearmulator reads it from the file (xtflash with image_in).
 - Restart in the core with the saved file: A006 "NotchSyncArp WMF" dumps cutoff 99, nothing written. 35.5 K ALMs (85 %), 517 M10K (93 %), timing met with
   seeds 1-3 (seed 1: setup slack 0.31 ns). Not tried on hardware yet.
+
+### 7. Format of the sound memory (tools/mister/microwave_export.sh)
+- $128000: 256 sounds of 188 bytes, then 128 multis of 136 bytes ($133c00), 32 x 128 bytes ($138000), 250 x 64 bytes ($139000), global data ($13ce80).
+  Addresses and sizes: tables $1146e8, $114728. $13d000-$13fff8: list of changes, each: offset of the next one (word, from $13d000; FFFF = end), kind (byte: 0-4 =
+  whole item, 8-12 = single bytes), number (byte), then the item, or a count (word) and pairs of position and value. Applied in order ($112bd8).
+- A sound is 256 bit fields, most significant bit first, all bits inverted. Field widths: $114b48, or $114c48 if the first field is 0 (older format, converted
+  when read, $113084). The script takes the widths from boot.rom, it contains no data of the firmware.
+- Test: tools/xtload/xtdump.cpp lets the firmware store random sounds and dump all 256, xtdump_check.py compares: 16 images equal byte for byte, among them
+  reorganised ones, one with 256 sounds in the old format, and a collection played back with 0.161 s between the dumps (all 256 stored).
+- Waldorf's collections: type 0 (some 1), bank A, bank B, then multis, waves; 0.04 to 0.25 s between the dumps; single sounds for the edit buffer (20 00).

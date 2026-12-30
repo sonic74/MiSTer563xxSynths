@@ -76,6 +76,10 @@ the DSP56303 of the Virus core, with the 68331's timers, serial port and front p
   `head -c 98816 /dev/zero > "/media/fat/games/MicrowaveXT/My sounds.sav"`, and choose it once under *My sounds* in the OSD; MiSTer remembers it.
   It is an image of the synthesizer's sound memory, not SysEx. The core fills it with the factory sounds; an empty file brings these back. Do not pass the file on, it
   contains Waldorf's sounds. The card is written only when something was stored. Multis cannot be saved from the OSD.
+- Export: `tools/mister/microwave_export.sh` (copy it to `/media/fat/Scripts`, start it from the Scripts menu; or on a computer:
+  `microwave_export.sh "My sounds.sav" folder boot.rom`) writes standard MIDI files like those of the collections on Waldorf's website to
+  `games/MicrowaveXT/export/My sounds/`: `all sounds.mid` (banks A and B), `my sounds.mid` (those that differ from the factory sounds) and in `single` each of
+  these alone. Played to a Microwave II/XT, the first two store the sounds in their places and replace what is there; a single one goes to the edit buffer only.
 - Screen: the 2 x 40 character LCD and the LEDs of the front panel, waveform, spectrum, messages about saving. Not yet: front panel buttons and knobs, MIDI out not tested.
 - Tests: `sim/run_mw_cpu.sh` (CPU against Musashi, instruction by instruction), `sim/run_mw_dsp.sh` (DSP against gearmulator, bit by bit),
   `sim/run_mw_flash.sh` (flash and sound file), `sim/run_mw_sys.sh` (whole core). Build: `PROJ=MicrowaveXT ./build.sh`. Details: [docs/MICROWAVE.md](docs/MICROWAVE.md).
