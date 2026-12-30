@@ -272,14 +272,22 @@ int main(int _argc, char* _argv[])
 		{
 			midiIn.clear(); midiOut.clear();
 			static const bool voices = getenv("VOICES") != nullptr;
-			if(voices)
+			// MULTI=file: SysEx messages (play mode, a multi and the sounds of its parts, see sim/multi/dumps.py), one per block, then notes and controllers on several channels
+			static const std::vector<std::vector<uint8_t>> dumps = [] { std::vector<std::vector<uint8_t>> d; if(const char* n = getenv("MULTI")) { FILE* f = fopen(n, "rb"); int c; while(f && (c = fgetc(f)) != EOF) { if(c == 0xf0) d.emplace_back(); d.back().push_back(uint8_t(c)); } if(f) fclose(f); printf("%zu messages\n", d.size()); } return d; }();
+			if(!dumps.empty())
+			{
+				if(block >= 40 && block - 40 < dumps.size()) { synthLib::SMidiEvent e(synthLib::MidiEventSource::Host); e.sysex.assign(dumps[block - 40].begin(), dumps[block - 40].end()); midiIn.push_back(e); }
+				static const uint8_t chs[] = {0, 1, 2, 9, 15, 3, 5};
+				if(block >= 64 && block % 2 == 0) { const uint32_t k = (block - 64) / 2; const uint8_t ch = chs[k % 7]; if(k % 28 < 14) midiIn.emplace_back(synthLib::MidiEventSource::Host, 0x90 | ch, 36 + (k * 5) % 40, 100); else if(k % 28 < 21) midiIn.emplace_back(synthLib::MidiEventSource::Host, 0xb0 | ch, 40, (k * 11) & 127); else midiIn.emplace_back(synthLib::MidiEventSource::Host, 0xb0 | ch, 123, 0); }
+			}
+			else if(voices)
 			{
 				if(block == 40) midiIn.emplace_back(synthLib::MidiEventSource::Host, 0xc0, 8, 0);
 				for(int i = 0; i < 16; ++i) if(block == 100u + i * 4) midiIn.emplace_back(synthLib::MidiEventSource::Host, 0x90, static_cast<uint8_t>(36 + i * 3), 110);
 			}
-			else if(block == 100) midiIn.emplace_back(synthLib::MidiEventSource::Host, 0x90, 60, 100);
-			if(!voices && block > 100 && block < 400 && (block % 8) == 0) midiIn.emplace_back(synthLib::MidiEventSource::Host, 0xb0, 40, static_cast<uint8_t>(block & 127));
-			if(block == 400) midiIn.emplace_back(synthLib::MidiEventSource::Host, 0x80, 60, 0);
+			else if(dumps.empty() && block == 100) midiIn.emplace_back(synthLib::MidiEventSource::Host, 0x90, 60, 100);
+			if(dumps.empty() && !voices && block > 100 && block < 400 && (block % 8) == 0) midiIn.emplace_back(synthLib::MidiEventSource::Host, 0xb0, 40, static_cast<uint8_t>(block & 127));
+			if(dumps.empty() && block == 400) midiIn.emplace_back(synthLib::MidiEventSource::Host, 0x80, 60, 0);
 			dev.process(inputs, outputs, 64, midiIn, midiOut);
 			++block;
 		}

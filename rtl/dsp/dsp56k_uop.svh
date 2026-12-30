@@ -395,7 +395,7 @@ function automatic uop_t decode(input logic [23:0] ir, input logic [23:0] ext, i
 			OP_ADD_XX, OP_SUB_XX, OP_CMP_XXS2, OP_ADD_XXXX, OP_SUB_XXXX, OP_CMP_XXXXS2: begin
 				u.au = AU_ADD; u.ause = 1'b1; u.d = ir[3]; u.fl = 2'd1; u.setc = 1'b1; u.sub = ir[2]; u.awe = !ir[0];
 				u.abs = ir[6] ? ext : {18'd0, ir[13:8]};
-				u.bs = (op == OP_CMP_XXXXS2) ? B_IMMS : B_IMMZ;
+				u.bs = B_IMMS;                                                      // long immediate: signed (short ones are 0..63)
 			end
 			OP_AND_XX, OP_OR_XX, OP_EOR_XX, OP_AND_XXXX, OP_OR_XXXX, OP_EOR_XXXX: begin
 				u.au = AU_LOG; u.d = ir[3]; u.fl = 2'd2; u.awe = 1'b1;
