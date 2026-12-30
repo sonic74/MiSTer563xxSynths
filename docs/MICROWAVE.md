@@ -132,3 +132,7 @@ rtl/cpu32/cpu32.sv + cpu32_exec.svh, own core. `sim/run_mw_cpu.sh [instructions]
   A larger cache or a faster CPU is therefore not needed for held notes.
 - sim/run_mw_sys.sh compiles in parallel and with a profile (about 3 times faster in total); it prints main loop passes per second, PROF=s also the
   hottest addresses, PCDUMP=file all of them. OBJ=dir for several versions side by side.
+- The version with the instruction buffer runs on hardware (2026-12-30: boots, display, single mode; program changes seen by the user).
+- Edit buffer requests only when the knob mode is not "direct" (the original firmware shows "[Dumping Sound ...]" for each, which stays visible in the
+  other modes on purpose), and once when "direct" is left. Tests: `sim/run_mw_midi.sh` (70 s), whole core with a program change in modes 0 and 1.
+  Timing met with seeds 1-3, seed 1 best (setup slack 0.44 ns). This change is not tried on hardware yet.

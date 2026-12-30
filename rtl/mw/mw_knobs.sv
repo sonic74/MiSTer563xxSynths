@@ -1,6 +1,7 @@
 // Knob modes for the Microwave core (as rtl/knob.sv of the Virus core): controller values from the MIDI input on the sound's channel are
 // replaced so that the parameter does not jump. The parameter values come from the single dump of the edit buffer, which is requested after
 // every program change or bank select that reaches the firmware (and taken out of the MIDI output); controller changes are kept in it.
+// Mode 0 needs no values, so nothing is requested (the firmware shows "[Dumping Sound ...]" each time); leaving mode 0 requests them.
 module mw_knobs (
 	input  logic        clk, rst,
 	input  logic [1:0]  mode,                  // 0 direct, 1 no jump, 2 relative 1/127, 3 relative 65/63
@@ -76,11 +77,12 @@ module mw_knobs (
 	end
 
 	//------------------------------------------------------------------------------------------------
-	// program change / bank select that the firmware gets -> request the edit buffer
+	// program change / bank select that the firmware gets, or mode 0 left -> request the edit buffer
 	//------------------------------------------------------------------------------------------------
 	logic [7:0] frs; logic fpos, want, req_q;
 	logic [24:0] dly;                          // the request waits a little after the change
 	logic [28:0] boot;                         // first request 5 s after the start (the firmware has started, the mode was sent)
+	logic direct_q, up;                        // mode was 0; the first 5 s are over
 	logic [26:0] wto;                          // no answer within a second: give up
 	always_ff @(posedge clk) begin
 		if (fw_valid) begin
@@ -94,11 +96,14 @@ module mw_knobs (
 			end
 		end
 		if (req_q && !req) begin dly <= dly + 25'd1; if (dly == 25'd7_200_000) begin req <= 1'b1; req_q <= 1'b0; end end   // 100 ms
-		if (boot != 29'h1fffffff) begin boot <= boot + 29'd1; if (boot == 29'd360_000_000) begin req_q <= 1'b1; dly <= 25'd0; end end
+		if (boot != 29'h1fffffff) begin boot <= boot + 29'd1; if (boot == 29'd360_000_000) begin up <= 1'b1; req_q <= 1'b1; dly <= 25'd0; end end
+		direct_q <= mode == 2'd0;
+		if (direct_q && up) begin req_q <= 1'b1; dly <= 25'd0; end
+		if (mode == 2'd0) req_q <= 1'b0;
 		if (req_ack) begin req <= 1'b0; want <= 1'b1; wto <= 27'd0; end
 		if (want) begin wto <= wto + 27'd1; if (wto == 27'd72_000_000) want <= 1'b0; end
 		if (want_clr) want <= 1'b0;
-		if (rst) begin frs <= 8'd0; fpos <= 1'b0; req <= 1'b0; req_q <= 1'b0; dly <= 25'd0; want <= 1'b0; boot <= 29'd0; end
+		if (rst) begin frs <= 8'd0; fpos <= 1'b0; req <= 1'b0; req_q <= 1'b0; dly <= 25'd0; want <= 1'b0; boot <= 29'd0; up <= 1'b0; direct_q <= 1'b0; end
 	end
 
 	//------------------------------------------------------------------------------------------------
