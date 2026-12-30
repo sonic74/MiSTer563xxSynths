@@ -175,4 +175,4 @@ rtl/cpu32/cpu32.sv + cpu32_exec.svh, own core. `sim/run_mw_cpu.sh [instructions]
   `DEMO="2.3 7.5" sim/run_mw_sys.sh 9.6 x.wav "1.8:f0,3e,0e,00,17,00,f7"`.
 - Whole core with the firmware: song starts 2.6 s after switching on, stops 0.2 s after switching off, nothing written to the sound file. 35.5 K ALMs (85 %), 517 M10K,
   timing met with seeds 1 (0.37 ns) and 3; seed 2 failed by 0.009 ns in the HDMI clock of the MiSTer framework. Not tried on hardware yet.
-- Umlauts in the credits (Müller, Düren, Fornoff, Hüttner) are HD44780 codes ($f5 = ü): rtl/mw/lcd_font_hi.svh has characters 128-255 (tools/gen/gen_lcd.py).
+- Umlauts in the credits (Müller, Düren, Fornoff, Hüttner) are HD44780 codes ($f5 = ü): rtl/mw/lcd_font_hi.svh has characters 128-255 (tools/gen/gen_lcd.py). Build seed 3 met timing (0.26 ns), seeds 1 and 2 did not (HDMI clock).
