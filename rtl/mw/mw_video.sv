@@ -18,8 +18,9 @@ module mw_video (
 	vid_timing timing (.clk, .il, .ce_pix, .h, .v, .hs(hs_c), .vs(vs_c), .de(de_c), .f1, .frame_end);
 	logic scope_on; logic [23:0] scope_rgb;
 	scope_view #(.FS40K(1'b1)) scope (.clk, .ce_pix, .h, .v, .frame_end, .strobe, .l(l), .r(r_in), .on(scope_on), .rgb(scope_rgb));
-	(* ramstyle = "M10K" *) logic [4:0] font [1024];
+	(* ramstyle = "M10K" *) logic [4:0] font [2048];     // all 256 characters: the texts of the demo song contain umlauts
 	`include "lcd_font.svh"
+	`include "lcd_font_hi.svh"
 
 	// LCD: x 80..559 (40 characters of 12 pixels: 5 dots of 2 pixels and a gap), y 26..79 (2 lines of 27: 8 dots of 3 pixels and a gap)
 	localparam X0 = 10'd80, Y0 = 10'd26;
@@ -63,7 +64,7 @@ module mw_video (
 	logic [4:0] fq;
 	always_ff @(posedge clk) if (ce_pix) begin
 		dr1 <= dotrow; cx1 <= cx; in1 <= in_lcd || in_msg; vis1 <= ry < 5'd24;
-		fq <= font[{msgl ? mch[6:0] : lcd_rd[6:0], dr1}]; cx2 <= cx1; in2 <= in1; vis2 <= vis1;
+		fq <= font[{msgl ? mch : lcd_rd, dr1}]; cx2 <= cx1; in2 <= in1; vis2 <= vis1;
 	end
 	// note: fq is looked up with the character of the previous clock (two pixel delay, the grid is shifted by two pixels)
 	wire dot = in2 && vis2 && cx2 < 4'd10 && fq[4 - cx2[3:1]];
