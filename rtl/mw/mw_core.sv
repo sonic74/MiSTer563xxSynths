@@ -11,7 +11,14 @@ module mw_core #(
 	output logic        rom_req,
 	output logic [17:1] rom_addr,
 	input  logic        rom_ack,
-	input  logic [15:0] rom_data,
+	input  logic [31:0] rom_data,         // the word and, if rom_two, the one behind it
+	input  logic        rom_two,
+	output logic        rom_prog,
+	// instruction buffer of mw_rom: answers in the same clock
+	output logic [17:1] rom_faddr,
+	input  logic        rom_hit, rom_hit2,
+	input  logic [31:0] rom_fdata,
+	output logic        rom_take, rom_take2,
 
 	// MIDI
 	input  logic        midi_rx_valid,
@@ -101,7 +108,6 @@ module mw_core #(
 
 	// peripherals
 	logic [15:0] per_rd, hdi_rd;
-	logic rom_ack_q;
 	wire per_req = act && is_per;
 	wire hdi_req = act && is_hdi && !is_ram && !is_rom;
 
@@ -111,24 +117,33 @@ module mw_core #(
 	always_comb begin
 		cyc_rd = 16'd0; cyc_done = 1'b0;
 		if (is_ram) begin cyc_done = wait_ram || bus_we; cyc_rd = hi_q ? (cword ? {xh_q, xl_q} : {8'd0, ca[0] ? xl_q : xh_q}) : (cword ? {rh_q, rl_q} : {8'd0, ca[0] ? rl_q : rh_q}); end
-		else if (is_rom) begin cyc_done = bus_we || rom_ack; cyc_rd = cword ? rom_data : {8'd0, ca[0] ? rom_data[7:0] : rom_data[15:8]}; end
+		else if (is_rom) begin cyc_done = bus_we || rom_ack; cyc_rd = cword ? rom_data[31:16] : {8'd0, ca[0] ? rom_data[23:16] : rom_data[31:24]}; end
 		else if (is_hdi) begin cyc_done = 1'b1; cyc_rd = hdi_rd; end
 		else if (is_per) begin cyc_done = 1'b1; cyc_rd = per_rd; end
 		else cyc_done = 1'b1;                                             // unmapped: 0, HI08 B/C included
 	end
-	assign rom_req = act && is_rom && !bus_we && !rom_ack_q;
+	// words and longs in the instruction buffer: the whole access in one clock
+	wire is_long = bus_sz == 2'd2;
+	wire fast = act && bus_addr[20:18] == 3'b100 && !bus_we && !a0[0] && bus_sz != 2'd0 && part == 2'd0 && (is_long ? rom_hit2 : rom_hit);
+	assign rom_faddr = bus_addr[17:1];
+	assign rom_take = fast;
+	assign rom_take2 = is_long;
+	assign rom_prog = bus_prog;
+	assign rom_req = act && is_rom && !bus_we && !fast;
 	assign rom_addr = ca[17:1];
 
 	always_ff @(posedge clk) begin
-		rom_ack_q <= 1'b0;
 		if (!bus_req) bus_ack <= 1'b0;          // the acknowledge stays until the CPU (with its clock enable) takes the request away
 		if (rst) begin part <= 2'd0; wait_ram <= 1'b0; acc <= 32'd0; bus_ack <= 1'b0; end
 		else if (act) begin
-			if (is_ram && !bus_we && !wait_ram) wait_ram <= 1'b1;                   // RAM read data next cycle
+			if (fast) begin
+				bus_ack <= 1'b1; bus_rdata <= is_long ? rom_fdata : {16'd0, rom_fdata[31:16]};
+			end else if (is_rom && rom_ack && rom_two && is_long && cword && part == 2'd0) begin
+				bus_ack <= 1'b1; bus_rdata <= rom_data;                                // a long within one line
+			end else if (is_ram && !bus_we && !wait_ram) wait_ram <= 1'b1;                   // RAM read data next cycle
 			else if (cyc_done) begin
 				logic [31:0] na;
 				wait_ram <= 1'b0;
-				if (is_rom && rom_ack) rom_ack_q <= 1'b1;
 				na = cword ? {acc[15:0], cyc_rd} : {acc[23:0], cyc_rd[7:0]};
 				acc <= na;
 				if ({1'b0, part} + 3'd1 == nparts) begin

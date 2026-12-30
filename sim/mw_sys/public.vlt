@@ -1,0 +1,12 @@
+`verilator_config
+// the signals tb.cpp looks at (everything public would make the model much slower)
+public_flat_rd -module "mw_core" -var "bus_req"
+public_flat_rd -module "mw_core" -var "bus_ack"
+public_flat_rd -module "mw_core" -var "is_rom"
+public_flat_rd -module "mw_core" -var "is_ram"
+public_flat_rd -module "mw_rom" -var "waiting"
+public_flat_rd -module "top" -var "rom_ack"
+public_flat_rd -module "cpu32" -var "st"
+public_flat_rd -module "cpu32" -var "op"
+public_flat_rd -module "cpu32" -var "IR"
+public_flat_rd -module "mw_hdi" -var "dsp_rst"

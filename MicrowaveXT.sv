@@ -75,13 +75,16 @@ always @(posedge clk_sys) core_rst <= rst_s[1] | rom_loading | ~rom_loaded;
 
 wire        rom_req, rom_ack;
 wire [17:1] rom_addr;
-wire [15:0] rom_data;
+wire [31:0] rom_data, rom_fdata;
+wire [17:1] rom_faddr;
+wire        rom_two, rom_prog, rom_hit, rom_hit2, rom_take, rom_take2;
 assign DDRAM_CLK = clk_sys;
 mw_rom mw_rom (
 	.clk(clk_sys), .reset(~pll_locked),
 	.ioctl_download, .ioctl_wr, .ioctl_index, .ioctl_addr, .ioctl_dout, .ioctl_wait,
 	.loading(rom_loading), .loaded(rom_loaded), .bad(rom_bad),
 	.req(rom_req), .addr(rom_addr), .ack(rom_ack), .data(rom_data),
+	.prog(rom_prog), .two(rom_two), .faddr(rom_faddr), .hit(rom_hit), .hit2(rom_hit2), .fdata(rom_fdata), .take(rom_take), .take2(rom_take2),
 	.DDRAM_BUSY, .DDRAM_BURSTCNT, .DDRAM_ADDR, .DDRAM_DOUT, .DDRAM_DOUT_READY, .DDRAM_RD, .DDRAM_DIN, .DDRAM_BE, .DDRAM_WE
 );
 
@@ -133,6 +136,7 @@ assign enc = '{8{8'd0}};
 mw_core #(.CLK_HZ(72_000_000)) mw_core (
 	.clk(clk_sys), .rst(core_rst),
 	.rom_req, .rom_addr, .rom_ack, .rom_data,
+	.rom_two, .rom_prog, .rom_faddr, .rom_hit, .rom_hit2, .rom_fdata, .rom_take, .rom_take2,
 	.midi_rx_valid(rx_valid), .midi_rx_data(rx_data), .midi_tx_valid(tx_valid), .midi_tx_data(tx_data),
 	.buttons(7'd0), .enc(enc), .enc_taken(), .lcd_ra, .lcd_rd, .leds, .lcd_changed(),
 	.audio4, .audio_strobe,

@@ -73,18 +73,21 @@ int main(int argc, char** argv)
 		}
 		if(cyc % 72000000 == 71999999) {
 			uint64_t d[5]; uint64_t tot = 0; for(int i = 0; i < 5; ++i) { d[i] = st[i] - lastSt[i]; tot += d[i]; lastSt[i] = st[i]; }
-			printf("  clocks: no access %.1f %%, ROM hit %.1f %%, ROM miss %.1f %%, RAM %.1f %%, peripherals %.1f %%; ROM words %llu, misses %llu (%.1f %%)\n",
+			printf("  clocks: no access %.1f %%, ROM hit %.1f %%, ROM miss %.1f %%, RAM %.1f %%, peripherals %.1f %%; words through the cache %llu, misses %llu (%.1f %%)\n",
 				100.0 * d[0] / tot, 100.0 * d[1] / tot, 100.0 * d[2] / tot, 100.0 * d[3] / tot, 100.0 * d[4] / tot, (unsigned long long)romAcc, (unsigned long long)romMiss, 100.0 * romMiss / std::max<uint64_t>(1, romAcc));
 			romAcc = 0; romMiss = 0;
 		}
-		static uint64_t idle = 0, lastInsn = 0, lastIdle = 0;
+		// idle: loops waiting for the timer tick (only used while booting); loops: passes of the main loop $10051c, which polls the MIDI
+		// queue all the time (about 107 instructions when there is nothing to do): the more passes, the less load
+		static uint64_t idle = 0, lastInsn = 0, lastIdle = 0, loops = 0, lastLoops = 0;
 		// profile from PROF seconds on: clocks per instruction class and per CPU state
 		static const double profFrom = getenv("PROF") ? atof(getenv("PROF")) : 1e9;
 		static uint64_t opClk[128] = {}, opCnt[128] = {}, stClk[64] = {}, irClk[65536] = {}, irCnt[65536] = {}, sinceInsn = 0;
+		static uint64_t pcCnt[1 << 17] = {};	// ROM instructions by address
 		if(cyc >= profFrom * 72e6) {
 			++sinceInsn; ++stClk[R->top__DOT__core__DOT__cpu__DOT__st & 63];
 			if(T.dbg_insn) { const int o = R->top__DOT__core__DOT__cpu__DOT__op & 127; const int ir = R->top__DOT__core__DOT__cpu__DOT__IR & 0xffff;
-				opClk[o] += sinceInsn; ++opCnt[o]; irClk[ir] += sinceInsn; ++irCnt[ir]; sinceInsn = 0; }
+				opClk[o] += sinceInsn; ++opCnt[o]; irClk[ir] += sinceInsn; ++irCnt[ir]; sinceInsn = 0; if((T.dbg_pc >> 18) == 4) ++pcCnt[(T.dbg_pc & 0x3ffff) >> 1]; }
 		}
 		if(cyc == maxCyc - 1 && profFrom < 1e8) {
 			static const char* stn[] = {"RESET","BOUND","FETCH","DECODE","EXEC","EA","EA_EXT","EA_IX","EA_BD","EA_ABSL","EA_IMM","BUS","EXC","DIV","STOP","HALT","DEC2","SHIFT"};
@@ -94,12 +97,17 @@ int main(int argc, char** argv)
 			std::vector<int> o; for(int i = 0; i < 63; ++i) if(opCnt[i]) o.push_back(i);
 			std::sort(o.begin(), o.end(), [&](int a, int b) { return opClk[a] > opClk[b]; });
 			for(int i : o) printf("PROFILE op %-8s %5.1f%% of clocks, %9llu times, %.1f clocks each\n", opn[i], 100.0 * opClk[i] / tot, (unsigned long long)opCnt[i], double(opClk[i]) / opCnt[i]);
+			// hottest code, and all of it as address:count for comparisons (PCDUMP=file)
+			std::vector<int> pcs; for(int i = 0; i < 1 << 17; ++i) if(pcCnt[i]) pcs.push_back(i);
+			if(getenv("PCDUMP")) { FILE* f = fopen(getenv("PCDUMP"), "w"); for(int i : pcs) fprintf(f, "%06x %llu\n", 0x100000 + i * 2, (unsigned long long)pcCnt[i]); fclose(f); }
+			std::sort(pcs.begin(), pcs.end(), [&](int a, int b) { return pcCnt[a] > pcCnt[b]; });
+			for(int k = 0; k < 20 && k < (int)pcs.size(); ++k) printf("PROFILE pc %06x %llu times\n", 0x100000 + pcs[k] * 2, (unsigned long long)pcCnt[pcs[k]]);
 			std::vector<int> ir; for(int i = 0; i < 65536; ++i) if(irCnt[i]) ir.push_back(i);
 			std::sort(ir.begin(), ir.end(), [&](int a, int b) { return irClk[a] > irClk[b]; });
 			for(int k = 0; k < 40 && k < (int)ir.size(); ++k) printf("PROFILE opcode %04x %5.1f%% of clocks, %9llu times, %.1f clocks each\n", ir[k], 100.0 * irClk[ir[k]] / tot, (unsigned long long)irCnt[ir[k]], double(irClk[ir[k]]) / irCnt[ir[k]]);
 		}
-		if(T.dbg_insn) { ++insn; const uint32_t pc = T.dbg_pc & 0xffffff; if((pc >= 0x105abc && pc <= 0x105ac4) || (pc >= 0x1004b0 && pc <= 0x1004b4)) ++idle; }
-		if(cyc % 72000000 == 71999999) { printf("second %.0f: %.2f M instructions, %.0f %% in the tick wait loops\n", cyc / 72e6, (insn - lastInsn) / 1e6, 100.0 * (idle - lastIdle) / std::max<uint64_t>(1, insn - lastInsn)); lastInsn = insn; lastIdle = idle; }
+		if(T.dbg_insn) { ++insn; const uint32_t pc = T.dbg_pc & 0xffffff; if((pc >= 0x105abc && pc <= 0x105ac4) || (pc >= 0x1004b0 && pc <= 0x1004b4)) ++idle; if(pc == 0x106498) ++loops; }
+		if(cyc % 72000000 == 71999999) { printf("second %.0f: %.2f M instructions, %.0f %% in the boot wait loops, %llu main loop passes (%.0f %% of the instructions if empty)\n", cyc / 72e6, (insn - lastInsn) / 1e6, 100.0 * (idle - lastIdle) / std::max<uint64_t>(1, insn - lastInsn), (unsigned long long)(loops - lastLoops), 107 * 100.0 * (loops - lastLoops) / std::max<uint64_t>(1, insn - lastInsn)); lastInsn = insn; lastIdle = idle; lastLoops = loops; }
 		if(T.dbg_bad) { printf("CPU: instruction not implemented at %06x\n", T.dbg_pc); break; }
 		if(T.dbg_dsp_unimpl) { printf("DSP: instruction not implemented\n"); break; }
 		static int ntx = 0, nrx = 0;

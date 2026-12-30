@@ -1,5 +1,6 @@
 // Microwave firmware image (256 KB, the two EPROM halves interleaved) in DDR3 at $30000000, read by the CPU as 16 bit words
-// through a direct mapped cache of 1024 lines of 8 bytes. Download: bytes from the OSD (index 0 = boot.rom, 1 = "Load firmware").
+// through a direct mapped cache of 1024 lines of 8 bytes. In front of it two lines of the instruction stream: the current one and
+// the next one, fetched from the cache ahead of time; words in them are there in the same clock (hit / hit2 / fdata). Download: bytes from the OSD (index 0 = boot.rom, 1 = "Load firmware").
 module mw_rom (
 	input  logic        clk,
 	input  logic        reset,
@@ -15,8 +16,15 @@ module mw_rom (
 
 	input  logic        req,              // held until ack
 	input  logic [17:1] addr,
+	input  logic        prog,             // instruction word: its line becomes the current one
 	output logic        ack,
-	output logic [15:0] data,
+	output logic [31:0] data,             // the word and the one behind it
+	output logic        two,              // both are valid (same line)
+
+	input  logic [17:1] faddr,            // instruction buffer, combinational
+	output logic        hit, hit2,        // the word / the word and the one behind it are in the buffer
+	output logic [31:0] fdata,
+	input  logic        take, take2,      // word / long taken from the buffer in this clock
 
 	input  logic        DDRAM_BUSY,
 	output logic [7:0]  DDRAM_BURSTCNT,
@@ -42,14 +50,40 @@ module mw_rom (
 	logic flush; logic [9:0] flush_i;
 	ram_sdp #(.AW(10), .DW(64)) cdat (.clk, .we(fill), .wa(fill_i), .wd(fill_d), .re(1'b1), .ra(ri), .q(line_q));
 	ram_sdp #(.AW(10), .DW(6))  ctag (.clk, .we(fill || flush), .wa(flush ? flush_i : fill_i), .wd(flush ? 6'd0 : fill_t), .re(1'b1), .ra(ri), .q(tag_q));
-	assign ri = addr[12:3];
+
+	// instruction buffer. The lookup for the next line takes the cache RAM when no other lookup runs (all conditions registered);
+	// a line that is not in the cache is not fetched ahead (pf_miss)
+	logic cv, nv, pfl, pf_miss;
+	logic [17:3] ct, nt; logic [63:0] cl, nl;
+	wire in_c = cv && faddr[17:3] == ct;
+	wire in_n = nv && faddr[17:3] == nt;
+	wire flast = faddr[2:1] == 2'd3;
+	wire quiet = !waiting && !ack;
+	wire [127:0] both = {cl, nl};
+	wire [2:0] fi = {in_n, faddr[2:1]}, fi1 = fi + 3'd1;
+	assign hit  = quiet && (in_c || in_n);
+	assign hit2 = quiet && ((in_c && (!flast || nv)) || (in_n && !flast));
+	assign fdata = {both[127 - 16 * fi -: 16], both[127 - 16 * fi1 -: 16]};
+	wire pfgo = cv && !nv && !pf_miss && !pfl && !look && !waiting && !flush;
+	assign ri = pfgo ? nt[12:3] : addr[12:3];
+
+	function automatic logic [31:0] pick(input logic [63:0] l, input logic [1:0] i);
+		pick = {l[63 - 16 * i -: 16], i == 2'd3 ? 16'd0 : l[63 - 16 * 2'(i + 2'd1) -: 16]};
+	endfunction
+	task automatic newline(input logic [63:0] l);
+		cl <= l; ct <= addr[17:3]; nt <= addr[17:3] + 15'd1; cv <= 1'b1; nv <= 1'b0; pf_miss <= 1'b0;
+	endtask
 
 	always_ff @(posedge clk) begin
-		ack <= 1'b0; fill <= 1'b0; look <= 1'b0;
+		ack <= 1'b0; fill <= 1'b0; look <= 1'b0; pfl <= pfgo;
+		if (pfl) begin
+			if (tag_q == {1'b1, nt[17:13]}) begin nl <= line_q; nv <= 1'b1; end else pf_miss <= 1'b1;
+		end
+		if (take && (in_n || (take2 && flast))) begin cl <= nl; ct <= nt; nt <= nt + 15'd1; nv <= 1'b0; pf_miss <= 1'b0; end
 		if (!DDRAM_BUSY) begin DDRAM_WE <= 1'b0; DDRAM_RD <= 1'b0; end
 		// download
 		dl_q <= dl;
-		if (dl && !dl_q) begin maxa <= 0; loaded <= 1'b0; bad <= 1'b0; flush <= 1'b1; flush_i <= 0; end
+		if (dl && !dl_q) begin maxa <= 0; loaded <= 1'b0; bad <= 1'b0; flush <= 1'b1; flush_i <= 0; cv <= 1'b0; nv <= 1'b0; pfl <= 1'b0; end
 		if (flush) begin flush_i <= flush_i + 10'd1; if (flush_i == 10'd1023) flush <= 1'b0; end
 		if (dl && ioctl_wr) begin pend <= 1'b1; wa <= ioctl_addr[17:0]; wd <= ioctl_dout; if (ioctl_addr[17:0] > maxa) maxa <= ioctl_addr[17:0]; end
 		if (!dl && dl_q) begin loaded <= (maxa == 18'h3ffff); bad <= (maxa != 18'h3ffff); end
@@ -62,11 +96,12 @@ module mw_rom (
 			end
 		end
 		// lookup: the cache RAM gives the line one cycle after the address
-		if (req && !ack && !waiting) begin
+		if (req && !ack && !waiting && !pfgo) begin
 			look <= 1'b1; ra_q <= addr;
 			if (look && ra_q == addr && tag_q == {1'b1, addr[17:13]}) begin
 				ack <= 1'b1;
-				data <= line_q[63 - 16 * addr[2:1] -: 16];
+				data <= pick(line_q, addr[2:1]); two <= addr[2:1] != 2'd3;
+				if (prog) newline(line_q);
 				look <= 1'b0;
 			end
 		end
@@ -75,8 +110,9 @@ module mw_rom (
 			logic [63:0] be;
 			for (int i = 0; i < 8; i++) be[63 - 8 * i -: 8] = DDRAM_DOUT[8 * i +: 8];
 			waiting <= 1'b0; fill <= 1'b1; fill_i <= addr[12:3]; fill_d <= be; fill_t <= {1'b1, addr[17:13]};
-			ack <= 1'b1; data <= be[63 - 16 * addr[2:1] -: 16];
+			ack <= 1'b1; data <= pick(be, addr[2:1]); two <= addr[2:1] != 2'd3;
+			if (prog) newline(be);
 		end
-		if (reset) begin pend <= 1'b0; waiting <= 1'b0; DDRAM_WE <= 1'b0; DDRAM_RD <= 1'b0; loaded <= 1'b0; bad <= 1'b0; flush <= 1'b1; flush_i <= 0; end
+		if (reset) begin pend <= 1'b0; waiting <= 1'b0; DDRAM_WE <= 1'b0; DDRAM_RD <= 1'b0; loaded <= 1'b0; bad <= 1'b0; flush <= 1'b1; flush_i <= 0; cv <= 1'b0; nv <= 1'b0; pfl <= 1'b0; pf_miss <= 1'b0; end
 	end
 endmodule

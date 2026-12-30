@@ -105,7 +105,7 @@ rtl/cpu32/cpu32.sv + cpu32_exec.svh, own core. `sim/run_mw_cpu.sh [instructions]
 - CPU32 at the full 72 MHz again: operand of the effective address registered (state ST_OPV), condition registered, register file writes one clock
   later, TBL in three steps: 89 MHz alone, lockstep 60 M identical. The memory bus of mw_core needs one clock less per access. About 3.1-3.9 M
   instructions per second in the whole core (gearmulator's 68331: about 4.4 M by Musashi's 68020 timing); after the boot the firmware no longer reaches
-  its wait-for-tick loops in the core (in gearmulator's profile they are the hottest code, so the core's CPU is still slower than the emulated one). Timing met with seed 4.
+  its wait-for-tick loops in the core (in gearmulator's profile they are the hottest code, so the core's CPU is still slower than the emulated one - wrong, see the last entries: these loops belong to the boot). Timing met with seed 4.
 - Sound selection: rtl/mw/mw_prog.sv (bank select CC 32 + program change, mode dump for single / multi from the OSD, sent once 4 s after the start),
   rtl/mw/mw_midi_merge.sv puts these between whole messages of the MIDI input, at MIDI speed, running status sent again (test sim/mw_merge).
   The firmware changes sounds by program change only in single mode (tools/xtload/xtprog.cpp); CC 32 selects bank A / B.
@@ -121,4 +121,14 @@ rtl/cpu32/cpu32.sv + cpu32_exec.svh, own core. `sim/run_mw_cpu.sh [instructions]
   Timing met with seeds 1-4 (core clock setup slack 0.44-0.69 ns), 32.7 K ALMs, 492 M10K. Not tried on hardware yet.
 - sim/mw_sys reads the firmware through mw_rom and a DDR3 model (DDRLAT=clocks, default 16), prints where the CPU's clocks go, and PROF=seconds
   profiles instructions and states from then on. With 4 notes: 4.25 M instructions per second (DDRLAT=30: 4.23 M), cache misses 0.3 %, but still
-  no time in the wait-for-tick loops. 57 % of the clocks are bus accesses (ROM hits 32 %, RAM 11 %): the next gain is a faster ROM hit or prefetch.
+  no time in the wait-for-tick loops (they belong to the boot, see below). 57 % of the clocks are bus accesses (ROM hits 32 %, RAM 11 %): the next gain is a faster ROM hit or prefetch.
+- Instruction buffer in mw_rom: the current 8 byte line and the next one, fetched ahead from the cache; a word or long in it is acknowledged in one
+  clock, a long within one cache line needs one access instead of two. Test: `sim/run_mw_rom.sh` (0 errors in 1.2 M reads). Whole core, 4 notes:
+  4.14 -> 4.99 M instructions per second. Timing met with seeds 1-3 (core clock setup slack 0.42 / 0.97 / 0.54 ns; seed 3 has the best worst case),
+  32.9 K ALMs, 492 M10K. Not tried on hardware yet.
+- **The CPU has plenty of time.** The loops counted as "waiting for the tick" ($1004b0, $105abc) are only used while booting. Afterwards the firmware
+  runs the main loop $10051c, which polls the MIDI queue ($2b00) without pause. Empty passes (about 107 instructions) are 79 % of all instructions,
+  the same with 0, 4 and 10 held notes (simulated; streams of controllers and multi mode with many parts not measured).
+  A larger cache or a faster CPU is therefore not needed for held notes.
+- sim/run_mw_sys.sh compiles in parallel and with a profile (about 3 times faster in total); it prints main loop passes per second, PROF=s also the
+  hottest addresses, PCDUMP=file all of them. OBJ=dir for several versions side by side.
