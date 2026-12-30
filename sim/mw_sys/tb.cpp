@@ -40,7 +40,7 @@ int main(int argc, char** argv)
 	auto& T = *new Vtop;
 	auto* R = T.rootp;
 	T.clk = 0; T.rst = 1; T.DDRAM_BUSY = 0; T.DDRAM_DOUT_READY = 0; T.u_valid = 0; T.single = 0; T.multi = 0; T.step_valid = 0; T.knob_mode = getenv("KNOB") ? atoi(getenv("KNOB")) : 0;
-	T.lcd_ra = 0; T.rom_loaded = 0; T.save = 0; T.img_mounted = 0; T.img_size = 0; T.sd_ack = 0; T.sd_buff_wr = 0;
+	T.lcd_ra = 0; T.rom_loaded = 0; T.save = 0; T.demo = 0; T.img_mounted = 0; T.img_size = 0; T.sd_ack = 0; T.sd_buff_wr = 0;
 	auto tick = [&] { T.clk = 1; T.eval(); T.clk = 0; T.eval(); };
 	for(int i = 0; i < 10; ++i) tick();
 	T.rst = 0; T.rom_loaded = 1;
@@ -58,6 +58,10 @@ int main(int argc, char** argv)
 		T.u_valid = 0; T.single = (cyc == 288000000) && getenv("SINGLE");
 		if(!midi.empty() && cyc >= nextMidi && cyc >= uint64_t(midi.front().first * 72e6)) { T.u_valid = 1; T.u_data = midi.front().second; midi.pop_front(); nextMidi = cyc + 23040; }
 		T.save = cyc == uint64_t(saveAt * 72e6);
+		// DEMO="seconds seconds ...": demo song on / off
+		static std::vector<uint64_t> demoAt = [] { std::vector<uint64_t> r; if(const char* d = getenv("DEMO")) for(char* e; ; d = e) { const double x = strtod(d, &e); if(e == d) break; r.push_back(uint64_t(x * 72e6)); } return r; }();
+		T.demo = 0; for(auto x : demoAt) T.demo |= cyc == x;
+		static bool demoOn = false; if(demoOn != bool(T.demo_on)) { demoOn = T.demo_on; printf("%.3f s DEMO %s\n", cyc / 72e6, demoOn ? "on" : "off"); fflush(stdout); }
 		T.img_mounted = savfn && cyc >= 2000 && cyc < 2100; T.img_size = sav.size();
 		// SD card, about 0.6 ms per block
 		T.sd_buff_wr = 0;

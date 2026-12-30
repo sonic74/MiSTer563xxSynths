@@ -38,6 +38,7 @@ localparam CONF_STR = {
 	"-;",
 	"SC0,SAV,My sounds;",
 	"R[11],Save sound;",
+	"R[12],Demo song on/off;",
 	"-;",
 	"O[3],Mode,Single,Multi;",
 	"T[1],Next program;",
@@ -156,12 +157,29 @@ end
 wire       mo_valid;
 wire [7:0] mo_data;
 wire [55:0] lcd_loc;
+// demo song of the firmware: OSD, key D
+wire [31:0] lcd_demo;
+wire  [6:0] demo_btn;
+wire  [7:0] demo_dial, enc_taken;
+wire        demo_on, demo_single, demo_multi, demo_prog;
+reg         trg12, kd, kd_q, ktg;
+always @(posedge clk_sys) begin
+	trg12 <= status[12]; ktg <= ps2_key[10]; kd_q <= kd;
+	if (ktg != ps2_key[10] && ps2_key[7:0] == 8'h23) kd <= ps2_key[9];
+	if (core_rst) kd <= 1'b0;
+end
+wire user_bank = bank_btn | (status[4] & ~trg[4]);
+mw_demo #(.CLK_HZ(72_000_000)) mw_demo (
+	.clk(clk_sys), .rst(core_rst), .ready(boot_t == 29'h1fffffff), .toggle((status[12] & ~trg12) | (kd & ~kd_q)), .other(step_valid | user_bank | mode_send),
+	.multi_mode(status[3]), .lcd(lcd_demo), .on(demo_on), .buttons(demo_btn), .dial(demo_dial), .dial_taken(enc_taken[4]),
+	.single(demo_single), .multi(demo_multi), .prog(demo_prog)
+);
 mw_midi #(.CLK_HZ(72_000_000)) mw_midi (
 	.clk(clk_sys), .rst(core_rst), .in_valid(u_valid), .in_data(u_data), .fw_valid(rx_valid), .fw_data(rx_data),
 	.fw_tx_valid(tx_valid), .fw_tx_data(tx_data), .out_valid(mo_valid), .out_data(mo_data),
-	.step_valid, .step, .bank_next(bank_btn | (status[4] & ~trg[4])), .single(mode_send & ~status[3]), .multi(mode_send & status[3]),
+	.step_valid(step_valid | demo_prog), .step(step_valid ? step : 8'd0), .bank_next(user_bank), .single((mode_send & ~status[3]) | demo_single), .multi((mode_send & status[3]) | demo_multi),
 	.channel(status[8:5]), .knob_mode(status[10:9]),
-	.save(save_req), .multi_mode(status[3]), .lcd_loc, .ev_multi, .ev_fail, .ev_sent
+	.save(save_req), .multi_mode(status[3] | demo_on), .lcd_loc, .ev_multi, .ev_fail, .ev_sent
 );
 mw_uart_tx #(.CLK_HZ(72_000_000)) midi_out (.clk(clk_sys), .rst(core_rst), .valid(mo_valid), .data(mo_data), .tx(UART_TXD));
 
@@ -171,14 +189,14 @@ wire [31:0] leds;
 wire [95:0] audio4;
 wire        audio_strobe;
 wire  [7:0] enc [8];
-assign enc = '{8{8'd0}};
+assign enc = '{8'd0, 8'd0, 8'd0, 8'd0, demo_dial, 8'd0, 8'd0, 8'd0};
 mw_core #(.CLK_HZ(72_000_000)) mw_core (
 	.clk(clk_sys), .rst(core_rst),
 	.rom_req, .rom_addr, .rom_ack, .rom_data,
 	.rom_two, .rom_prog, .rom_faddr, .rom_hit, .rom_hit2, .rom_fdata, .rom_take, .rom_take2,
 	.flw_req, .flw_word, .flw_data, .flw_ack, .lcd_loc,
 	.midi_rx_valid(rx_valid), .midi_rx_data(rx_data), .midi_tx_valid(tx_valid), .midi_tx_data(tx_data),
-	.buttons(7'd0), .enc(enc), .enc_taken(), .lcd_ra, .lcd_rd, .leds, .lcd_changed(),
+	.buttons(demo_btn), .enc(enc), .enc_taken(enc_taken), .lcd_demo, .lcd_ra, .lcd_rd, .leds, .lcd_changed(),
 	.audio4, .audio_strobe,
 	.dbg_insn(), .dbg_pc(), .dbg_bad(), .dbg_dsp_unimpl()
 );

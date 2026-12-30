@@ -165,3 +165,13 @@ rtl/cpu32/cpu32.sv + cpu32_exec.svh, own core. `sim/run_mw_cpu.sh [instructions]
 - Test: tools/xtload/xtdump.cpp lets the firmware store random sounds and dump all 256, xtdump_check.py compares: 16 images equal byte for byte, among them
   reorganised ones, one with 256 sounds in the old format, and a collection played back with 0.161 s between the dumps (all 256 stored).
 - Waldorf's collections: type 0 (some 1), bank A, bank B, then multis, waves; 0.04 to 0.25 s between the dumps; single sounds for the edit buffer (20 00).
+
+### 8. Demo song
+- In the firmware ($119278 start, $1192f8 player, event list $118600: delta time and MIDI messages, FF + text = display). Demo mode: hold Play, press Power
+  ($1071e4 toggles $3c24; found with tools/xtload/xtdemo.cpp, which tries all pairs of buttons). The song starts when multi 003 is reached with the big dial
+  (encoder 4) in multi mode. Power stops it, Play + Power leaves the demo mode (back in single mode, A001). Flash not touched.
+- The dial is accelerated ($1005f2: sum of the last movements) and ignored while the song plays; the display follows up to 0.9 s later.
+- rtl/mw/mw_demo.sv does this with the buttons and the dial of mw_pic and reads the display. Test: `sim/run_mw_demo.sh`, with the firmware
+  `DEMO="2.3 7.5" sim/run_mw_sys.sh 9.6 x.wav "1.8:f0,3e,0e,00,17,00,f7"`.
+- Whole core with the firmware: song starts 2.6 s after switching on, stops 0.2 s after switching off, nothing written to the sound file. 35.5 K ALMs (85 %), 517 M10K,
+  timing met with seeds 1 (0.37 ns) and 3; seed 2 failed by 0.009 ns in the HDMI clock of the MiSTer framework. Not tried on hardware yet.
