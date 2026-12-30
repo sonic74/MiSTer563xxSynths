@@ -46,8 +46,11 @@ module mw_core #(
 	logic [31:0] bus_addr, bus_wdata, bus_rdata;
 	logic [2:0]  irq_level, irq_ack_level;
 	logic [7:0]  irq_vector;
+	// the CPU runs at half the clock (multicycle paths in the .sdc)
+	logic cpu_ce;
+	always_ff @(posedge clk) cpu_ce <= rst ? 1'b0 : !cpu_ce;
 	cpu32 cpu (
-		.clk, .rst, .reset_pc(32'h00100100), .reset_sp(32'd0),
+		.clk, .rst, .ce(cpu_ce), .reset_pc(32'h00100100), .reset_sp(32'd0),
 		.bus_req, .bus_we, .bus_prog, .bus_sz, .bus_addr, .bus_wdata, .bus_rdata, .bus_ack,
 		.irq_level, .irq_vector, .irq_ack, .irq_ack_level,
 		.reset_out(), .stopped(), .dbg_hold(1'b0), .dbg_insn, .dbg_pc, .dbg_bad
@@ -119,8 +122,9 @@ module mw_core #(
 	assign rom_addr = ca[17:1];
 
 	always_ff @(posedge clk) begin
-		bus_ack <= 1'b0; rom_ack_q <= 1'b0;
-		if (rst) begin busy <= 1'b0; part <= 2'd0; wait_ram <= 1'b0; acc <= 32'd0; end
+		rom_ack_q <= 1'b0;
+		if (!bus_req) bus_ack <= 1'b0;          // the acknowledge stays until the CPU (with its clock enable) takes the request away
+		if (rst) begin busy <= 1'b0; part <= 2'd0; wait_ram <= 1'b0; acc <= 32'd0; bus_ack <= 1'b0; end
 		else if (bus_req && !bus_ack) begin
 			if (!busy) begin busy <= 1'b1; part <= 2'd0; wait_ram <= 1'b0; acc <= 32'd0; end
 			else if (is_ram && !bus_we && !wait_ram) wait_ram <= 1'b1;            // RAM read data next cycle

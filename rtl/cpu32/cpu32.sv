@@ -10,6 +10,7 @@
 module cpu32 (
 	input  logic        clk,
 	input  logic        rst,
+	input  logic        ce,               // the CPU steps on clocks with ce (timing: every path inside is a multicycle path)
 	input  logic [31:0] reset_pc,
 	input  logic [31:0] reset_sp,
 
@@ -141,6 +142,8 @@ module cpu32 (
 	logic [31:0] bdat;                   // data of the last read
 	logic [1:0]  sz;                     // operation size
 	logic [31:0] sv, dv, rv;             // source, destination, result
+	logic [31:0] wres;                   // result to write to the effective address (step 62)
+	logic [1:0]  wsz;
 	logic [31:0] dea;                    // destination address (memory)
 	logic [15:0] msk;                    // MOVEM mask
 	logic [4:0]  mi;                     // MOVEM index
@@ -359,7 +362,7 @@ module cpu32 (
 			osp <= 32'd0; VBR <= 32'd0; CACR <= 32'd0; SFC <= 3'd0; DFC <= 3'd0;
 			{T1, T0, M} <= 3'd0; S <= 1'b1; IM <= 3'd7; {X, N, Z, V, C} <= 5'b00100;	// Z as Musashi after reset
 			PC <= reset_pc; A[7] <= reset_sp; lvl7_q <= 1'b0; stopped <= 1'b0; dbg_bad <= 1'b0; ph <= 6'd0; IR <= 16'd0;
-		end else begin
+		end else if (ce) begin
 			w1_en = 1'b0; w2_en = 1'b0; w1_i = 4'd0; w2_i = 4'd0; w1_v = 32'd0; w2_v = 32'd0;
 			case (st)
 			ST_RESET: st <= ST_BOUND;

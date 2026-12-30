@@ -4,12 +4,16 @@
 `define OPV opv
 `define RD(s, p) begin ph <= p; if (eak == 2'd2) bus(1'b0, s, eaa, 32'd0, ST_EXEC); end
 `define FIN st <= ST_BOUND
-`define WEA(s, v) begin if (eak == 2'd0) begin rw({1'b0, 3'(ear)}, merge(s, D[ear], v)); st <= ST_BOUND; end \
-	else if (eak == 2'd1) begin rw({1'b1, 3'(ear)}, (v)); st <= ST_BOUND; end \
-	else begin ph <= 6'd63; bus(1'b1, s, eaa, (v) & szmask(s), ST_EXEC); end end
+// the result goes into wres first and is written in step 62: one source for the register file and the bus instead of one per instruction
+`define WEA(s, v) begin wres <= (v); wsz <= (s); ph <= 6'd62; end
 `define PRIV if (!S) begin exception(8'd8, 2'd1); end else
 
 if (ph == 6'd63) `FIN;
+else if (ph == 6'd62) begin
+	if (eak == 2'd0) begin rw({1'b0, 3'(ear)}, merge(wsz, D[ear], wres)); st <= ST_BOUND; end
+	else if (eak == 2'd1) begin rw({1'b1, 3'(ear)}, wres); st <= ST_BOUND; end
+	else begin ph <= 6'd63; bus(1'b1, wsz, eaa, wres & szmask(wsz), ST_EXEC); end
+end
 else case (op)
 	//------------------------------------------------------------------------------------------------
 	OP_BAD: begin dbg_bad <= 1'b1; exception(8'd4, 2'd1); end

@@ -275,9 +275,12 @@ module dsp56303_periph #(
 	logic        dbg_dma_bad;            // a transfer in a mode that is not implemented
 	// register index from the address: $ffffd8 + 4 * (5 - channel) + {DCR, DCO, DDR, DSR}
 	function automatic logic [2:0] dma_ch(input logic [6:0] a); dma_ch = 3'(5 - ((a - 7'h58) >> 2)); endfunction
-	wire dma_reg_w = MW && core_wr && io_addr >= 7'h58 && io_addr <= 7'h6f;
-	wire [2:0] wch = dma_ch(io_addr);
-	wire [1:0] wfn = io_addr[1:0];       // 0 DCR, 1 DCO, 2 DDR, 3 DSR
+	// register writes of the core reach the DMA one clock later (timing)
+	logic        dw_q; logic [6:0] da_q; logic [23:0] dd_q;
+	always_ff @(posedge clk) begin dw_q <= MW && core_wr && !rst; da_q <= io_addr; dd_q <= io_wdata; end
+	wire dma_reg_w = dw_q && da_q >= 7'h58 && da_q <= 7'h6f;
+	wire [2:0] wch = dma_ch(da_q);
+	wire [1:0] wfn = da_q[1:0];          // 0 DCR, 1 DCO, 2 DDR, 3 DSR
 	function automatic logic [5:0] dam_of(input logic [23:0] c); dam_of = c[9:4]; endfunction
 	function automatic logic is_periph(input logic [1:0] sp, input logic [23:0] a); is_periph = (sp != 2'd2) && (&a[23:7]); endfunction
 
@@ -305,19 +308,19 @@ module dsp56303_periph #(
 			// register writes by the core
 			if (dma_reg_w) begin
 				case (wfn)
-					2'd0: if (dmcr[wch] != io_wdata) begin
-						dmcr[wch] <= io_wdata; armed[wch] <= 1'b0; pend_n[wch] = 1'b0;
-						if (io_wdata[23] && dsrw[wch] && ddrw[wch]) arm(wch, io_wdata, dco[wch]);
+					2'd0: if (dmcr[wch] != dd_q) begin
+						dmcr[wch] <= dd_q; armed[wch] <= 1'b0; pend_n[wch] = 1'b0;
+						if (dd_q[23] && dsrw[wch] && ddrw[wch]) arm(wch, dd_q, dco[wch]);
 					end
-					2'd1: if (dco[wch] != io_wdata) begin
-						dco[wch] <= io_wdata;
-						if (!armed[wch] && dmcr[wch][23] && dsrw[wch] && ddrw[wch]) arm(wch, dmcr[wch], io_wdata);
+					2'd1: if (dco[wch] != dd_q) begin
+						dco[wch] <= dd_q;
+						if (!armed[wch] && dmcr[wch][23] && dsrw[wch] && ddrw[wch]) arm(wch, dmcr[wch], dd_q);
 					end
-					2'd2: begin ddr[wch] <= io_wdata; ddrw[wch] <= 1'b1; if (!ddrw[wch] && !armed[wch] && dmcr[wch][23] && dsrw[wch]) arm(wch, dmcr[wch], dco[wch]); end
-					2'd3: begin dsr[wch] <= io_wdata; dsrw[wch] <= 1'b1; if (!dsrw[wch] && !armed[wch] && dmcr[wch][23] && ddrw[wch]) arm(wch, dmcr[wch], dco[wch]); end
+					2'd2: begin ddr[wch] <= dd_q; ddrw[wch] <= 1'b1; if (!ddrw[wch] && !armed[wch] && dmcr[wch][23] && dsrw[wch]) arm(wch, dmcr[wch], dco[wch]); end
+					2'd3: begin dsr[wch] <= dd_q; dsrw[wch] <= 1'b1; if (!dsrw[wch] && !armed[wch] && dmcr[wch][23] && ddrw[wch]) arm(wch, dmcr[wch], dco[wch]); end
 				endcase
 			end
-			if (core_wr && io_addr >= 7'h70 && io_addr <= 7'h73) dor[3 - (io_addr - 7'h70)] <= io_wdata;
+			if (dw_q && da_q >= 7'h70 && da_q <= 7'h73) dor[3 - (da_q - 7'h70)] <= dd_q;
 
 			// one word transfer at a time, lowest channel first
 			case (dst)

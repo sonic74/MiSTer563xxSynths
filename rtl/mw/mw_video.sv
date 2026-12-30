@@ -29,13 +29,19 @@ module mw_video (
 
 	// LCD: x 80..559 (40 characters of 12 pixels: 5 dots of 2 pixels and a gap), y 200..253 (2 lines of 27: 8 dots of 3 pixels and a gap)
 	localparam X0 = 10'd80, Y0 = 10'd200;
-	wire [9:0] lx = h - X0, ly = v - Y0;
 	wire in_lcd = h >= X0 && h < X0 + 10'd480 && v >= Y0 && v < Y0 + 10'd54;
-	wire [5:0] col = lx / 10'd12;
-	wire [3:0] cx = lx % 10'd12;
-	wire       line = ly >= 10'd27;
-	wire [4:0] ry = line ? ly - 10'd27 : ly;
-	wire [2:0] dotrow = ry / 5'd3;
+	// column and pixel within the character counted along the line, dot row along the frame
+	logic [5:0] col; logic [3:0] cx; logic line; logic [4:0] ry; logic [1:0] r3; logic [2:0] dotrow;
+	always_ff @(posedge clk) if (ce_pix) begin
+		if (h == X0 - 10'd1) begin col <= 6'd0; cx <= 4'd0; end
+		else if (cx == 4'd11) begin cx <= 4'd0; col <= col + 6'd1; end
+		else cx <= cx + 4'd1;
+		if (h == HT - 1) begin
+			if (v == Y0 - 10'd1) begin line <= 1'b0; ry <= 5'd0; r3 <= 2'd0; dotrow <= 3'd0; end
+			else if (ry == 5'd26) begin line <= 1'b1; ry <= 5'd0; r3 <= 2'd0; dotrow <= 3'd0; end
+			else begin ry <= ry + 5'd1; if (r3 == 2'd2) begin r3 <= 2'd0; dotrow <= dotrow + 3'd1; end else r3 <= r3 + 2'd1; end
+		end
+	end
 	assign lcd_ra = {line ? 7'd40 : 7'd0} + {1'b0, col};
 	// pipeline: character (this clock), font row (next), pixel
 	logic [2:0] dr1; logic [3:0] cx1, cx2; logic in1, in2, vis1, vis2;
@@ -48,8 +54,14 @@ module mw_video (
 	wire dot = in2 && vis2 && cx2 < 4'd10 && fq[4 - cx2[3:1]];
 
 	// LEDs: 32 small squares at y 280
-	wire in_led = v >= 10'd280 && v < 10'd290 && h >= X0 && h < X0 + 10'd480 && ((h - X0) % 10'd15) < 10'd10;
-	wire [4:0] ledn = (h - X0) / 10'd15;
+	// LEDs: 32 squares of 10 pixels every 15 pixels from x 80
+	logic [4:0] ledn; logic [3:0] lx15;
+	always_ff @(posedge clk) if (ce_pix) begin
+		if (h == X0 - 10'd1) begin ledn <= 5'd0; lx15 <= 4'd0; end
+		else if (lx15 == 4'd14) begin lx15 <= 4'd0; ledn <= ledn + 5'd1; end
+		else lx15 <= lx15 + 4'd1;
+	end
+	wire in_led = v >= 10'd280 && v < 10'd290 && h >= X0 && h < X0 + 10'd480 && lx15 < 4'd10;
 	wire in_midi = v >= 10'd150 && v < 10'd166 && h >= 10'd540 && h < 10'd556;
 
 	always_ff @(posedge clk) if (ce_pix) begin

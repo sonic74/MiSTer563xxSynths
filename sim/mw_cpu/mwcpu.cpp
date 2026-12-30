@@ -114,7 +114,7 @@ int main(int argc, char** argv)
 	auto& T = *new Vcpu32;
 	auto* R = T.rootp;
 	auto tick = [&] { T.clk = 1; T.eval(); T.clk = 0; T.eval(); };
-	T.rst = 1; T.reset_pc = e.r[17]; T.reset_sp = e.r[15]; T.irq_level = 0; T.irq_vector = 0; T.bus_ack = 0; T.dbg_hold = 0;
+	T.rst = 1; T.ce = 1; T.reset_pc = e.r[17]; T.reset_sp = e.r[15]; T.irq_level = 0; T.irq_vector = 0; T.bus_ack = 0; T.dbg_hold = 0;
 	tick(); tick(); T.rst = 0;
 	Ev cur = e;	// registers expected at the next instruction start
 	bool havePending = true;
