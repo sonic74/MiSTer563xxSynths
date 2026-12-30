@@ -58,6 +58,18 @@ Not implemented: multi mode, SysEx input over MIDI (load files instead), the voc
 For the tests run `tools/setup_ref.sh` once (fetches gearmulator). `sim/run_cosim.sh`: DSP against gearmulator, instruction by instruction. `sim/run_core.sh 1.3`: sound of the whole
 core. `sim/run_files.sh [bank|knob|send]`: files, saving, knobs, MIDI output. Details and history: [NOTES.md](NOTES.md).
 
+## Waldorf Microwave II / XT (second core, work in progress)
+The same repository has a second core, `MicrowaveXT`: the original Microwave II / XT firmware (OS 2.33) on an own CPU32 core (the 68331's processor) and
+the DSP56303 of the Virus core, with the 68331's timers, serial port and front panel controller. Single sounds and multis, 10 voices, no voice expansion.
+- Firmware: the two EPROM halves interleaved as one file, `boot.rom`, copy to `games/MicrowaveXT/`,
+  the core `MicrowaveXT_<date>.rbf` to `_Other/`. MIDI setup as above.
+- Control by MIDI: notes, controllers (Microwave XT controller numbers), program change, bank select CC 32. `tools/mister/Microwave XT.nckk` is a
+  Komplete Kontrol template with 13 pages of knobs. OSD: mode single / multi, next / previous program, next bank, the channel for program changes;
+  gamepad and keyboard select programs as on the Virus core.
+- Screen: the 2 x 40 character LCD and the LEDs of the front panel. Not yet: front panel buttons and knobs, saving to flash, MIDI out not tested.
+- Tests: `sim/run_mw_cpu.sh` (CPU against Musashi, instruction by instruction), `sim/run_mw_dsp.sh` (DSP against gearmulator, bit by bit),
+  `sim/run_mw_sys.sh` (whole core). Build: `PROJ=MicrowaveXT ./build.sh`. Details: [docs/MICROWAVE.md](docs/MICROWAVE.md).
+
 ## Licence and credits
 GPL version 3, see [LICENSE](LICENSE). Written by Sven Killig with Claude (Anthropic). Without gearmulator by The Usual Suspects this core would not exist: it was the reference for all tests, and the instruction
-table and the LCD font are taken from it. `sys/` is the MiSTer framework. Access and Virus are trademarks of their owners; this project is not connected with them.
+table and the LCD font are taken from it. `sys/` is the MiSTer framework. Access, Virus, Waldorf and Microwave are trademarks of their owners; this project is not connected with them.

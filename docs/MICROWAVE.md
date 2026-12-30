@@ -102,3 +102,12 @@ rtl/cpu32/cpu32.sv + cpu32_exec.svh, own core. `sim/run_mw_cpu.sh [instructions]
   The MiSTer is reachable as MiSTer.speedport.ip (root, default password).
 - Open: buttons and encoders (mw_pic has the inputs), saving to flash (Am29F010 commands), MIDI out not tried, multi/single mode choice in the OSD,
   the whole-core simulation with the half rate CPU not rerun yet.
+- CPU32 at the full 72 MHz again: operand of the effective address registered (state ST_OPV), condition registered, register file writes one clock
+  later, TBL in three steps: 89 MHz alone, lockstep 60 M identical. The memory bus of mw_core needs one clock less per access. About 3.1-3.9 M
+  instructions per second in the whole core (gearmulator's 68331: about 4.4 M by Musashi's 68020 timing); the firmware polls all the time, it never
+  reaches its wait-for-tick loops after the boot in either. Timing met with seed 4.
+- Sound selection: rtl/mw/mw_prog.sv (bank select CC 32 + program change, mode dump for single / multi from the OSD, sent once 4 s after the start),
+  rtl/mw/mw_midi_merge.sv puts these between whole messages of the MIDI input, at MIDI speed, running status sent again (test sim/mw_merge).
+  The firmware changes sounds by program change only in single mode (tools/xtload/xtprog.cpp); CC 32 selects bank A / B.
+- tools/mister/make_mw_nckk.py: Komplete Kontrol template from the Virus one, controller numbers from gearmulator's list (the firmware updates the DSP
+  for each of them; whether each one does what its name says is not checked).
