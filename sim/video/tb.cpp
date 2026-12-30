@@ -1,5 +1,6 @@
 // Video timing test: renders a frame progressive and interlaced, rebuilds the frame from the sync signals and compares;
-// checks line and field timing, the half line between the vertical syncs, F1. Writes PPM pictures.
+// checks line and field timing, that a 1 kHz (left) and 4 kHz (right) tone shows up in the right columns of the spectrum, the half line between the vertical syncs, F1. Writes PPM pictures.
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -9,7 +10,13 @@
 static Vtop* T;
 static uint64_t cyc = 0;
 static const char* text = "Waldorf Microwave XT  Version 2.33     | Play Multi  002  |  Mode   |Main Vol. |";
+static bool audio = false; static int fs = 40000; static uint64_t samples = 0;
 static void tick() {
+	T->strobe = 0;
+	if(audio && cyc % (72000000 / fs) == 0) {
+		T->strobe = 1; const double t = double(samples++) / fs;
+		T->l = int16_t(16000 * sin(2 * M_PI * 1000 * t)); T->r_in = int16_t(8000 * sin(2 * M_PI * 4000 * t));
+	}
 	T->clk = 1; T->eval();
 	T->lcd_rd = T->lcd_ra < 80 ? text[T->lcd_ra] : ' ';
 	T->clk = 0; T->eval(); ++cyc;
@@ -81,6 +88,17 @@ int main(int argc, char** argv) {
 	int lit = 0; for(uint32_t c : p.img) if(c != p.img[0]) ++lit;
 	printf(" %d pixels differ between progressive and interlaced, %d after switching back, %d pixels not background\n", diff, diff2, lit);
 	CHECK(diff == 0, "pictures differ"); CHECK(diff2 == 0, "switching back"); CHECK(lit > 1000, "empty picture");
+	// audio: half a second, then a picture; the tones must be the two highest bars (96 columns of 6 pixels from x 32, 30 Hz .. 20 kHz)
+	fs = name.find("virus") != std::string::npos ? 46875 : 40000;
+	audio = true; for(uint64_t n = 36000000; n; --n) tick();
+	Res a = run(0); ppm((name + "_a.ppm").c_str(), a);
+	int hgt[96]; for(int c = 0; c < 96; ++c) { hgt[c] = 0; for(int y = 288; y < 448; ++y) { const uint32_t p = a.img[y * 640 + 32 + c * 6 + 2]; if(p == 0xff5020 || p == 0xe0c020 || p == 0x30c050 || p == 0x2080a0) ++hgt[c]; } }
+	int peaks = 0; printf(" spectrum:"); 
+	for(int c = 1; c < 95; ++c) if(hgt[c] > 40 && hgt[c] >= hgt[c - 1] && hgt[c] > hgt[c + 1]) { const double f0 = 30 * pow(20000 / 30.0, c / 96.0), f1 = 30 * pow(20000 / 30.0, (c + 1) / 96.0); printf(" column %d (%.0f-%.0f Hz) %d", c, f0, f1, hgt[c]);
+		const double w = peaks == 0 ? 1000 : 4000; CHECK(w > f0 * 0.93 && w < f1 * 1.07, "tone in the wrong column"); ++peaks; }
+	printf("\n"); CHECK(peaks == 2, "%d tones in the spectrum", peaks);
+	int tl = 0, tr = 0; for(int y = 119; y < 279; ++y) for(int x = 32; x < 608; ++x) { const uint32_t p = a.img[y * 640 + x]; tl += p == 0x30e0ff; tr += p == 0xff8030; }
+	printf(" waveform: %d pixels left, %d right\n", tl, tr); CHECK(tl > 1000 && tr > 1000, "no waveform");
 	printf(fails ? "%s: %d FAILS\n" : "%s: OK\n", name.c_str(), fails);
 	return fails ? 1 : 0;
 }

@@ -136,3 +136,7 @@ rtl/cpu32/cpu32.sv + cpu32_exec.svh, own core. `sim/run_mw_cpu.sh [instructions]
 - Edit buffer requests only when the knob mode is not "direct" (the original firmware shows "[Dumping Sound ...]" for each, which stays visible in the
   other modes on purpose), and once when "direct" is left. Tests: `sim/run_mw_midi.sh` (70 s), whole core with a program change in modes 0 and 1.
   Timing met with seeds 1-3, seed 1 best (setup slack 0.44 ns). This change is not tried on hardware yet.
+- Screen: LCD at the top (y 20..82), LEDs below, no MIDI lamp any more, waveform and spectrum as in the Virus core: shared layer rtl/scope_view.sv
+  (parameter FS40K selects the frequency columns for 40 kHz, table from tools/gen/gen_scope.py). `sim/run_video.sh` now also plays 1 kHz / 4 kHz and
+  checks the columns; the Virus picture is identical to before. 34.5 K ALMs (82 %), 515 M10K (93 %), timing met with seeds 1-3 (seed 1: setup
+  slack 0.29 ns). Not tried on hardware yet.

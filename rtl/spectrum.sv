@@ -1,6 +1,6 @@
 // Spectrum analyzer: 2048 point radix 2 FFT (Hann window) of L+R, started once per video frame.
 // 96 logarithmic columns, log magnitude in 0.75 dB steps, falling bars and peak marks.
-module spectrum (
+module spectrum #(parameter bit FS40K = 1'b0) (     // sample rate for the frequency columns: 46875 Hz or 40 kHz
 	input  logic        clk,
 	input  logic        strobe,             // audio sample
 	input  logic signed [15:0] l, r,
@@ -10,6 +10,7 @@ module spectrum (
 );
 	(* ramstyle = "M10K" *) logic [35:0] tw [1024];     // {cos, sin}
 	`include "spectrum_tab.svh"
+	function automatic logic [9:0] cb(input logic [6:0] c); cb = FS40K ? col_bin40(c) : col_bin(c); endfunction
 	logic [9:0]  tw_a; logic [35:0] tw_q;
 	always_ff @(posedge clk) tw_q <= tw[tw_a];
 	wire signed [17:0] wc = tw_q[35:18], ws = tw_q[17:0];
@@ -87,7 +88,7 @@ module spectrum (
 					ph <= 3'd0; n <= n + 12'd1;
 					if (k == 11'd1023) begin
 						n <= 12'd0; stage <= stage + 4'd1;
-						if (stage == 4'd10) begin st <= COLS; c <= 7'd0; bin <= col_bin(7'd0); bend <= col_bin(7'd1); best <= 8'd0; end
+						if (stage == 4'd10) begin st <= COLS; c <= 7'd0; bin <= cb(7'd0); bend <= cb(7'd1); best <= 8'd0; end
 					end
 				end
 				default: ;
@@ -104,7 +105,7 @@ module spectrum (
 				end
 				3'd6: begin bars[c] <= nbar; peaks[c] <= (nbar > pfall) ? nbar : pfall; end
 				3'd7: begin
-					ph <= 3'd0; best <= 8'd0; c <= c + 7'd1; bin <= col_bin(c + 7'd1); bend <= col_bin(c + 7'd2);
+					ph <= 3'd0; best <= 8'd0; c <= c + 7'd1; bin <= cb(c + 7'd1); bend <= cb(c + 7'd2);
 					if (c == 7'd95) st <= IDLE;
 				end
 				default: ;

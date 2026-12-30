@@ -87,47 +87,14 @@ module status_video (
 	wire bar_bg = ((v >= 10'd70 && v < 10'd78) || (v >= 10'd82 && v < 10'd90)) && (h >= 10'd480) && (h < 10'd608);
 	wire lampa = (v >= 10'd28) && (v < 10'd44) && (h >= 10'd592) && (h < 10'd608);
 
-	// waveform, lines 119..278, columns 32..607
-	logic signed [7:0] yl, yr, yl1, yr1;
-	logic signed [10:0] cy;
-	waveform waveform (.clk, .strobe, .l(l), .r(r_in), .vblank(frame_end), .x(h - 10'd32), .yl, .yr);
-	always_ff @(posedge clk) if (ce_pix) begin yl1 <= yl; yr1 <= yr; end
-	wire in_x = (h >= 10'd32) && (h < 10'd608);
-	wire in_w = in_x && (v >= 10'd119) && (v < 10'd279);
-	assign cy = 11'sd198 - $signed({1'b0, v});
-	function automatic logic trace(input logic signed [7:0] ya, input logic signed [7:0] yb, input logic signed [10:0] c, input logic first);
-		// vertical line from the previous to this point
-		trace = (c == 11'(ya)) || (!first && ((c > 11'(ya) && c < 11'(yb)) || (c < 11'(ya) && c > 11'(yb))));
-	endfunction
-	wire tr_l = in_w && trace(yl, yl1, cy, h == 10'd32);
-	wire tr_r = in_w && trace(yr, yr1, cy, h == 10'd32);
-
-	// spectrum, lines 288..447 (0.75 dB per line), 96 columns of 6 pixels
-	logic [6:0] sc; logic [2:0] sp; logic [7:0] bar, peak;
-	always_ff @(posedge clk) if (ce_pix) begin
-		if (h == 10'd31) begin sc <= 7'd0; sp <= 3'd0; end
-		else if (sp == 3'd5) begin sp <= 3'd0; if (sc != 7'd95) sc <= sc + 7'd1; end
-		else sp <= sp + 3'd1;
-	end
-	spectrum spectrum (.clk, .strobe, .l(l), .r(r_in), .start(frame_end), .col(sc), .bar, .peak);
-	wire in_s = in_x && (v >= 10'd288) && (v < 10'd448);
-	wire [9:0] up = 10'd448 - v;                              // 1 = lowest line
-	wire sbar = in_s && (sp != 3'd5) && (up <= {2'd0, bar});
-	wire spk  = in_s && (sp != 3'd5) && (up == {2'd0, peak}) && (peak != 8'd0);
-	// frames and grid: 24 dB lines, zero line
-	wire frame = (in_x && (v == 10'd118 || v == 10'd279 || v == 10'd287 || v == 10'd448))
-	          || (((v >= 10'd118 && v <= 10'd279) || (v >= 10'd287 && v <= 10'd448)) && (h == 10'd31 || h == 10'd608));
-	wire grid = (in_w && v == 10'd198) || (in_s && up[4:0] == 5'd0);
+	// waveform and spectrum, lines 118..448
+	logic scope_on; logic [23:0] scope_rgb;
+	scope_view scope (.clk, .ce_pix, .h, .v, .frame_end, .strobe, .l(l), .r(r_in), .on(scope_on), .rgb(scope_rgb));
 
 	always_ff @(posedge clk) if (ce_pix) begin
 		de <= de_c; hs <= hs_c; vs <= vs_c;
 		{r, g, b} <= rom_bad ? 24'h600000 : !rom_loaded ? 24'h303000 : 24'h080818;
-		if (grid) {r, g, b} <= 24'h1c2440;
-		if (frame) {r, g, b} <= 24'h304060;
-		if (sbar) {r, g, b} <= (up > 10'd128) ? 24'hff5020 : (up > 10'd96) ? 24'he0c020 : (up > 10'd48) ? 24'h30c050 : 24'h2080a0;
-		if (spk) {r, g, b} <= 24'he0e0ff;
-		if (tr_r) {r, g, b} <= 24'hff8030;
-		if (tr_l) {r, g, b} <= tr_r ? 24'hffffff : 24'h30e0ff;
+		if (scope_on) {r, g, b} <= scope_rgb;
 		if (bezel) {r, g, b} <= 24'h101010;
 		if (in_lcd) {r, g, b} <= (dot && on) ? 24'h18280c : dot ? 24'h93c027 : 24'h9ac82c;
 		if (tag) {r, g, b} <= 24'h8090c0;

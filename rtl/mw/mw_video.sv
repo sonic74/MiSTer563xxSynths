@@ -1,5 +1,5 @@
 // Screen of the Microwave core, 640x480 at about 60 Hz (progressive or interlaced, see vid_timing.sv): the 2 x 40 character LCD of the front panel (5x8 dots, HD44780 font),
-// the LEDs below it, a MIDI lamp. Background red: wrong firmware file, dark yellow: no firmware.
+// the LEDs below it, oscilloscope and spectrum. Background red: wrong firmware file, dark yellow: no firmware.
 module mw_video (
 	input  logic        clk,                      // 72 MHz
 	input  logic        il,                       // interlaced 15 kHz
@@ -9,21 +9,21 @@ module mw_video (
 	output logic [6:0]  lcd_ra,
 	input  logic [7:0]  lcd_rd,
 	input  logic [31:0] leds,
-	input  logic        midi, rom_bad, rom_loaded
+	input  logic        rom_bad, rom_loaded,
+	input  logic        strobe,                   // audio, 40 kHz
+	input  logic [15:0] l, r_in
 );
 	logic [9:0] h, v; logic hs_c, vs_c, de_c, frame_end;
 	vid_timing timing (.clk, .il, .ce_pix, .h, .v, .hs(hs_c), .vs(vs_c), .de(de_c), .f1, .frame_end);
-	logic [4:0] lamp;
-	always_ff @(posedge clk) begin
-		if (frame_end && lamp != 0) lamp <= lamp - 5'd1;
-		if (midi) lamp <= 5'd8;
-	end
+	logic scope_on; logic [23:0] scope_rgb;
+	scope_view #(.FS40K(1'b1)) scope (.clk, .ce_pix, .h, .v, .frame_end, .strobe, .l(l), .r(r_in), .on(scope_on), .rgb(scope_rgb));
 	(* ramstyle = "M10K" *) logic [4:0] font [1024];
 	`include "lcd_font.svh"
 
-	// LCD: x 80..559 (40 characters of 12 pixels: 5 dots of 2 pixels and a gap), y 200..253 (2 lines of 27: 8 dots of 3 pixels and a gap)
-	localparam X0 = 10'd80, Y0 = 10'd200;
+	// LCD: x 80..559 (40 characters of 12 pixels: 5 dots of 2 pixels and a gap), y 26..79 (2 lines of 27: 8 dots of 3 pixels and a gap)
+	localparam X0 = 10'd80, Y0 = 10'd26;
 	wire in_lcd = h >= X0 && h < X0 + 10'd480 && v >= Y0 && v < Y0 + 10'd54;
+	wire lcd_bg = h >= X0 - 10'd8 && h < X0 + 10'd488 && v >= Y0 - 10'd6 && v < Y0 + 10'd57;       // with a margin
 	// column and pixel within the character counted along the line, dot row along the frame
 	logic [5:0] col; logic [3:0] cx; logic line; logic [4:0] ry; logic [2:0] dotrow;
 	always_ff @(posedge clk) if (ce_pix) begin
@@ -49,23 +49,21 @@ module mw_video (
 	// note: fq is looked up with the character of the previous clock (two pixel delay, the grid is shifted by two pixels)
 	wire dot = in2 && vis2 && cx2 < 4'd10 && fq[4 - cx2[3:1]];
 
-	// LEDs: 32 small squares at y 280
-	// LEDs: 32 squares of 10 pixels every 15 pixels from x 80
+	// LEDs: 32 squares of 10 pixels every 15 pixels from x 80, y 93
 	logic [4:0] ledn; logic [3:0] lx15;
 	always_ff @(posedge clk) if (ce_pix) begin
 		if (h == X0 - 10'd1) begin ledn <= 5'd0; lx15 <= 4'd0; end
 		else if (lx15 == 4'd14) begin lx15 <= 4'd0; ledn <= ledn + 5'd1; end
 		else lx15 <= lx15 + 4'd1;
 	end
-	wire in_led = v >= 10'd280 && v < 10'd290 && h >= X0 && h < X0 + 10'd480 && lx15 < 4'd10;
-	wire in_midi = v >= 10'd150 && v < 10'd166 && h >= 10'd540 && h < 10'd556;
+	wire in_led = v >= 10'd93 && v < 10'd103 && h >= X0 && h < X0 + 10'd480 && lx15 < 4'd10;
 
 	always_ff @(posedge clk) if (ce_pix) begin
 		hs <= hs_c; vs <= vs_c; de <= de_c;
 		{r, g, b} <= !rom_loaded ? (rom_bad ? 24'h600000 : 24'h303000) : 24'h101018;
-		if (in_lcd) {r, g, b} <= dot ? 24'h102010 : 24'h80c040;
+		if (lcd_bg) {r, g, b} <= dot ? 24'h102010 : 24'h80c040;
 		if (in_led) {r, g, b} <= leds[ledn] ? 24'hff3020 : 24'h301010;
-		if (in_midi) {r, g, b} <= lamp != 0 ? 24'h20ff20 : 24'h103010;
+		if (scope_on) {r, g, b} <= scope_rgb;
 		if (!de_c) {r, g, b} <= 24'd0;
 	end
 endmodule

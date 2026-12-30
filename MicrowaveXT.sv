@@ -152,9 +152,12 @@ assign AUDIO_S = 1;
 assign AUDIO_MIX = 0;
 
 assign CLK_VIDEO = clk_sys;
+reg [15:0] scope_l, scope_r;
+reg        scope_stb;
+always @(posedge clk_sys) begin scope_stb <= audio_strobe; scope_l <= audio4[23:8]; scope_r <= audio4[71:56]; end
 mw_video mw_video (
 	.clk(clk_sys), .il(status[13]), .ce_pix(CE_PIXEL), .hs(VGA_HS), .vs(VGA_VS), .de(VGA_DE), .f1(VGA_F1), .r(VGA_R), .g(VGA_G), .b(VGA_B),
-	.lcd_ra, .lcd_rd, .leds, .midi(rx_valid), .rom_bad, .rom_loaded
+	.lcd_ra, .lcd_rd, .leds, .rom_bad, .rom_loaded, .strobe(scope_stb), .l(scope_l), .r_in(scope_r)
 );
 assign LED_USER = rx_valid | ioctl_download;
 endmodule
