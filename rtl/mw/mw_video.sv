@@ -19,8 +19,7 @@ module mw_video (
 	logic scope_on; logic [23:0] scope_rgb;
 	scope_view #(.FS40K(1'b1)) scope (.clk, .ce_pix, .h, .v, .frame_end, .strobe, .l(l), .r(r_in), .on(scope_on), .rgb(scope_rgb));
 	(* ramstyle = "M10K" *) logic [4:0] font [2048];     // all 256 characters: the texts of the demo song contain umlauts
-	`include "lcd_font.svh"
-	`include "lcd_font_hi.svh"
+	`include "lcd_font_256.svh"
 
 	// LCD: x 80..559 (40 characters of 12 pixels: 5 dots of 2 pixels and a gap), y 26..79 (2 lines of 27: 8 dots of 3 pixels and a gap)
 	localparam X0 = 10'd80, Y0 = 10'd26;
