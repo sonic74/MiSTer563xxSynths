@@ -72,8 +72,9 @@ the DSP56303 of the Virus core, with the 68331's timers, serial port and front p
   gamepad and keyboard select programs as on the Virus core. OSD *Knobs*: direct, no jump, relative (as on the Virus core).
 - Saving: *Save sound* (OSD, gamepad *Select*, key S) stores the current single sound with all changes in the program it belongs to, **replacing** the sound there.
   Sounds sent by an editor over MIDI (SysEx) are stored as in the original. Everything is kept in a sound file of 98816 bytes on the SD card
-  (`boot.rom` is never changed). Create an empty one with `head -c 98816 /dev/zero > boot.vhd`, copy it to `games/MicrowaveXT/` (loaded automatically), or name it
-  `something.sav` and choose it under *My sounds*. The core fills it with the factory sounds; an empty file brings these back. Do not pass the file on, it
+  (`boot.rom` is never changed). Create an empty one on the MiSTer,
+  `head -c 98816 /dev/zero > "/media/fat/games/MicrowaveXT/My sounds.sav"`, and choose it once under *My sounds* in the OSD; MiSTer remembers it.
+  It is an image of the synthesizer's sound memory, not SysEx. The core fills it with the factory sounds; an empty file brings these back. Do not pass the file on, it
   contains Waldorf's sounds. The card is written only when something was stored. Multis cannot be saved from the OSD.
 - Screen: the 2 x 40 character LCD and the LEDs of the front panel, waveform, spectrum, messages about saving. Not yet: front panel buttons and knobs, MIDI out not tested.
 - Tests: `sim/run_mw_cpu.sh` (CPU against Musashi, instruction by instruction), `sim/run_mw_dsp.sh` (DSP against gearmulator, bit by bit),
