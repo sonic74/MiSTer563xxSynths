@@ -65,7 +65,7 @@ the DSP56303 of the Virus core, with the 68331's timers, serial port and front p
   the core `MicrowaveXT_<date>.rbf` to `_Other/`. MIDI setup as above.
 - Control by MIDI: notes, controllers (Microwave XT controller numbers), program change, bank select CC 32. `tools/mister/Microwave XT.nckk` is a
   Komplete Kontrol template with 13 pages of knobs. OSD: mode single / multi, next / previous program, next bank, the channel for program changes;
-  gamepad and keyboard select programs as on the Virus core.
+  gamepad and keyboard select programs as on the Virus core. OSD *Knobs*: direct, no jump, relative (as on the Virus core).
 - Screen: the 2 x 40 character LCD and the LEDs of the front panel. Not yet: front panel buttons and knobs, saving to flash, MIDI out not tested.
 - Tests: `sim/run_mw_cpu.sh` (CPU against Musashi, instruction by instruction), `sim/run_mw_dsp.sh` (DSP against gearmulator, bit by bit),
   `sim/run_mw_sys.sh` (whole core). Build: `PROJ=MicrowaveXT ./build.sh`. Details: [docs/MICROWAVE.md](docs/MICROWAVE.md).

@@ -18,7 +18,8 @@ int main(int n, char** v)
 	dsp56k::g_traceHooks.onInterrupt = onInt;
 	auto* xt = new xt::Xt(rom, "mw2");
 	while(!xt->isBootCompleted()) xt->process(64);
-	auto run = [&](double s) { for(int k = 0; k < int(s * 40000 / 64); ++k) xt->process(64); };
+	std::vector<uint8_t> mo;
+	auto run = [&](double s) { for(int k = 0; k < int(s * 40000 / 64); ++k) { xt->process(64); std::vector<uint8_t> r; xt->receiveMidi(r); mo.insert(mo.end(), r.begin(), r.end()); } };
 	auto midi = [&](int x, int y, int z) { xt->sendMidiEvent(synthLib::SMidiEvent(synthLib::MidiEventSource::Host, x, y, z)); run(0.3); };
 	auto sysex = [&](std::vector<uint8_t> s) { synthLib::SMidiEvent e(synthLib::MidiEventSource::Host); e.sysex.assign(s.begin(), s.end()); xt->sendMidiEvent(e); run(1); };
 	auto lcd = [&](const char* t) { std::array<char, 80> l; xt->readLCD(l); printf("%-22s |%.40s|\n%-22s |%.40s|\n", t, l.data(), "", l.data() + 40); fflush(stdout); };
@@ -38,6 +39,9 @@ int main(int n, char** v)
 	sysex({0xf0, 0x3e, 0x0e, 0x00, 0x24, 27, 3, 0xf7}); rms("receive = 3");
 	midi(0xb0, 57, 10); rms("CC 57 = 10 (volume)"); midi(0xb0, 57, 120); rms("CC 57 = 120");
 	midi(0xb0, 50, 10); lcd("CC 50 = 10");
+	auto dump = [&](const char* t) { mo.clear(); sysex({0xf0, 0x3e, 0x0e, 0x00, 0x00, 0x20, 0x00, 0xf7}); run(0.5); size_t f0 = 0; while(f0 < mo.size() && mo[f0] != 0xf0) ++f0; std::vector<uint8_t> r(mo.begin() + f0, mo.end());
+		printf("%s: %zu bytes, cutoff(62) %d reso(63) %d type(64) %d wave(25) %d o1oct(1) %d, head %02x %02x %02x %02x %02x %02x %02x\n", t, r.size(), r.size() > 80 ? r[7 + 62] : -1, r.size() > 80 ? r[7 + 63] : -1, r.size() > 80 ? r[7 + 64] : -1, r.size() > 80 ? r[7 + 25] : -1, r.size() > 80 ? r[7 + 1] : -1, r[0], r[1], r[2], r[3], r[4], r[5], r[6]); fflush(stdout); };
+	dump("after CC 50 = 10"); midi(0xb0, 50, 99); midi(0xb0, 56, 33); midi(0xb0, 70, 20); dump("after CC 50 = 99, 56 = 33, 70 = 20");
 	midi(0xb0, 70, 20); lcd("CC 70 = 20");
 	midi(0xb0, 54, 3); lcd("CC 54 = 3");
 	fflush(stdout); _exit(0);

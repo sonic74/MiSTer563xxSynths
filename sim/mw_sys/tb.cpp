@@ -9,8 +9,8 @@
 #include <fstream>
 #include <deque>
 #include <cmath>
-#include "Vmw_core.h"
-#include "Vmw_core___024root.h"
+#include "Vtop.h"
+#include "Vtop___024root.h"
 #include "verilated.h"
 
 int main(int argc, char** argv)
@@ -36,10 +36,9 @@ int main(int argc, char** argv)
 		}
 	}
 	Verilated::commandArgs(argc, argv);
-	auto& T = *new Vmw_core;
+	auto& T = *new Vtop;
 	auto* R = T.rootp;
-	T.clk = 0; T.rst = 1; T.rom_ack = 0; T.midi_rx_valid = 0; T.buttons = 0;
-	for(int i = 0; i < 8; ++i) T.enc[i] = 0;
+	T.clk = 0; T.rst = 1; T.rom_ack = 0; T.u_valid = 0; T.single = 0; T.multi = 0; T.step_valid = 0; T.knob_mode = getenv("KNOB") ? atoi(getenv("KNOB")) : 0;
 	T.lcd_ra = 0;
 	auto tick = [&] { T.clk = 1; T.eval(); T.clk = 0; T.eval(); };
 	for(int i = 0; i < 10; ++i) tick();
@@ -51,8 +50,8 @@ int main(int argc, char** argv)
 	uint64_t nextMidi = 0;	// cycle at which the next byte may go (31250 baud: 2304 clocks per byte)
 	for(uint64_t cyc = 0; cyc < maxCyc; ++cyc)
 	{
-		T.midi_rx_valid = 0;
-		if(!midi.empty() && cyc >= nextMidi && cyc >= uint64_t(midi.front().first * 72e6)) { T.midi_rx_valid = 1; T.midi_rx_data = midi.front().second; midi.pop_front(); nextMidi = cyc + 23040; }
+		T.u_valid = 0; T.single = (cyc == 288000000) && getenv("SINGLE");
+		if(!midi.empty() && cyc >= nextMidi && cyc >= uint64_t(midi.front().first * 72e6)) { T.u_valid = 1; T.u_data = midi.front().second; midi.pop_front(); nextMidi = cyc + 23040; }
 		// ROM: 6 clocks per word
 		T.rom_ack = 0;
 		T.eval();
@@ -64,8 +63,8 @@ int main(int argc, char** argv)
 		if(T.dbg_bad) { printf("CPU: instruction not implemented at %06x\n", T.dbg_pc); break; }
 		if(T.dbg_dsp_unimpl) { printf("DSP: instruction not implemented\n"); break; }
 		static int ntx = 0, nrx = 0;
-		if(R->mw_core__DOT__host_tx_rd && ntx++ < 300) printf("DSP->UC %06x\n", R->mw_core__DOT__host_tx_data);
-		if(R->mw_core__DOT__host_rx_wr && nrx++ < 40 && getenv("RXLOG")) printf("UC->DSP %07x\n", R->mw_core__DOT__host_rx_data);
+		if(T.fw_valid && getenv("FWLOG")) printf("%.3f s to firmware %02x\n", cyc / 72e6, T.fw_data);
+		if(T.mo_valid && getenv("FWLOG")) printf("%.3f s MIDI out %02x\n", cyc / 72e6, T.mo_data);
 		tick();
 		if(T.audio_strobe)
 		{
@@ -80,7 +79,7 @@ int main(int argc, char** argv)
 			if(l != lastLcd && cyc % 720000 == 0) { printf("%7.3f s LCD |%s|\n                |%s|\n", cyc / 72e6, l.substr(0, 40).c_str(), l.substr(40).c_str()); lastLcd = l; }
 		}
 		if(cyc % 7200000 == 0) { printf("%.2f s: %llu instructions, pc %06x, %llu audio frames, DSP %s\n", cyc / 72e6, (unsigned long long)insn, T.dbg_pc, (unsigned long long)frames,
-			R->mw_core__DOT__hdi__DOT__dsp_rst ? "in reset" : "running"); fflush(stdout); }
+			R->top__DOT__core__DOT__hdi__DOT__dsp_rst ? "in reset" : "running"); fflush(stdout); }
 	}
 	// WAV 16 bit stereo 40 kHz
 	FILE* f = fopen(argv[4], "wb");

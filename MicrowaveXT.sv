@@ -42,6 +42,7 @@ localparam CONF_STR = {
 	"T[2],Previous program;",
 	"T[4],Next bank;",
 	"O[8:5],Program change channel,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16;",
+	"O[10:9],Knobs,Direct,No jump,Relative 1/127,Relative 65/63;",
 	"-;",
 	"R[0],Reset;",
 	"J1,Next program,Previous program,Program +10,Program -10,Next bank;",
@@ -112,19 +113,15 @@ always @(posedge clk_sys) begin
 	if (core_rst) boot_t <= 29'd0;
 	else if (boot_t != 29'h1fffffff) begin boot_t <= boot_t + 1'd1; if (boot_t == 29'd288_000_000) mode_send <= 1'b1; end   // 4 s
 end
-wire        msg_req, msg_ack;
-wire  [3:0] msg_len;
-wire [63:0] msg;
-mw_prog mw_prog (
-	.clk(clk_sys), .rst(core_rst), .step_valid, .step, .bank_next(bank_btn | (status[4] & ~trg[4])),
-	.single(mode_send & ~status[3]), .multi(mode_send & status[3]), .channel(status[8:5]),
-	.prog_no(), .bank(), .msg_req, .msg_len, .msg, .msg_ack
+wire       mo_valid;
+wire [7:0] mo_data;
+mw_midi #(.CLK_HZ(72_000_000)) mw_midi (
+	.clk(clk_sys), .rst(core_rst), .in_valid(u_valid), .in_data(u_data), .fw_valid(rx_valid), .fw_data(rx_data),
+	.fw_tx_valid(tx_valid), .fw_tx_data(tx_data), .out_valid(mo_valid), .out_data(mo_data),
+	.step_valid, .step, .bank_next(bank_btn | (status[4] & ~trg[4])), .single(mode_send & ~status[3]), .multi(mode_send & status[3]),
+	.channel(status[8:5]), .knob_mode(status[10:9])
 );
-mw_midi_merge #(.CLK_HZ(72_000_000)) midi_merge (
-	.clk(clk_sys), .rst(core_rst), .in_valid(u_valid), .in_data(u_data),
-	.msg_req, .msg_len, .msg, .msg_ack, .out_valid(rx_valid), .out_data(rx_data)
-);
-mw_uart_tx #(.CLK_HZ(72_000_000)) midi_out (.clk(clk_sys), .rst(core_rst), .valid(tx_valid), .data(tx_data), .tx(UART_TXD));
+mw_uart_tx #(.CLK_HZ(72_000_000)) midi_out (.clk(clk_sys), .rst(core_rst), .valid(mo_valid), .data(mo_data), .tx(UART_TXD));
 
 wire  [6:0] lcd_ra;
 wire  [7:0] lcd_rd;
