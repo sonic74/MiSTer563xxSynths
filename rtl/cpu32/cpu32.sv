@@ -109,7 +109,7 @@ module cpu32 (
 	typedef enum logic [5:0] {
 		ST_RESET, ST_BOUND, ST_FETCH, ST_DECODE, ST_EXEC,
 		ST_EA, ST_EA_EXT, ST_EA_IX, ST_EA_BD, ST_EA_ABSL, ST_EA_IMM,
-		ST_BUS, ST_EXC, ST_DIV, ST_STOP, ST_HALT, ST_DEC2, ST_SHIFT, ST_OPV
+		ST_BUS, ST_EXC, ST_DIV, ST_STOP, ST_HALT, ST_DEC2, ST_SHIFT
 	} st_t;
 	st_t st, ret;
 	logic [5:0] ph;                      // step within ST_EXEC
@@ -195,9 +195,9 @@ module cpu32 (
 		ph <= p; st <= ST_SHIFT;
 	endtask
 
-	// the operand of the effective address: register, immediate or the data of the last read
-	wire [31:0] opv = (eak == 2'd2) ? bdat : eaval(eak, ear, eaa, 32'd0);
-	logic [31:0] opv_q;                  // registered in ST_OPV, used by the instruction steps
+	// the operand of the effective address (register, immediate or memory)
+	logic [31:0] opv_q;                  // operand of RD, used by the instruction steps
+	logic        rd_mem;                 // the running bus access reads the operand of RD
 	logic [63:0] tbl_a, tbl_d, tbl_m, tbl_p;
 
 	//==============================================================================================
@@ -321,7 +321,9 @@ module cpu32 (
 	endtask
 	// effective address of mode m, register r, size s, return to ST_EXEC step p
 	task automatic ea(input logic [2:0] m, input logic [2:0] r, input logic [1:0] s, input logic [5:0] p);
-		eam <= m; ear <= r; eas <= s; ph <= p; st <= ST_EA;
+		eam <= m; ear <= r; eas <= s; ph <= p;
+		// register direct needs no address step
+		if (m == 3'd0) eak <= 2'd0; else if (m == 3'd1) eak <= 2'd1; else st <= ST_EA;
 	endtask
 	task automatic exception(input logic [7:0] v, input logic [1:0] fmt);
 		exv <= v; exint <= 1'b0; exfmt <= fmt; eph <= 6'd0; st <= ST_EXC;
@@ -366,7 +368,7 @@ module cpu32 (
 			for (int i = 0; i < 8; i++) begin D[i] <= 32'd0; A[i] <= 32'd0; end
 			osp <= 32'd0; VBR <= 32'd0; CACR <= 32'd0; SFC <= 3'd0; DFC <= 3'd0;
 			{T1, T0, M} <= 3'd0; S <= 1'b1; IM <= 3'd7; {X, N, Z, V, C} <= 5'b00100;	// Z as Musashi after reset
-			PC <= reset_pc; A[7] <= reset_sp; w1q_en <= 1'b0; w2q_en <= 1'b0; lvl7_q <= 1'b0; stopped <= 1'b0; dbg_bad <= 1'b0; ph <= 6'd0; IR <= 16'd0;
+			PC <= reset_pc; A[7] <= reset_sp; rd_mem <= 1'b0; w1q_en <= 1'b0; w2q_en <= 1'b0; lvl7_q <= 1'b0; stopped <= 1'b0; dbg_bad <= 1'b0; ph <= 6'd0; IR <= 16'd0;
 		end else if (ce) begin
 			w1_en = 1'b0; w2_en = 1'b0; w1_i = 4'd0; w2_i = 4'd0; w1_v = 32'd0; w2_v = 32'd0;
 			case (st)
@@ -393,6 +395,8 @@ module cpu32 (
 			// ------------------------------------------------------------------------------------
 			ST_BUS: if (bus_ack) begin
 				bus_req <= 1'b0; bdat <= bus_rdata; st <= ret;
+				if (rd_mem) begin opv_q <= bus_rdata; rd_mem <= 1'b0; end
+				if (ret == ST_DECODE) begin IR <= bus_rdata[15:0]; st <= ST_DEC2; end   // the opcode goes to IR directly
 			end
 
 			// ------------------------------------------------------------------------------------
@@ -496,7 +500,6 @@ module cpu32 (
 				end else st <= ST_EXEC;
 			end
 
-			ST_OPV: begin opv_q <= opv; st <= ST_EXEC; end
 
 			// ------------------------------------------------------------------------------------
 			ST_SHIFT: begin

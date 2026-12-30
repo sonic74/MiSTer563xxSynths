@@ -2,7 +2,8 @@
 // Each step either finishes (st <= ST_BOUND), goes on with the next step or calls the address engine (ea) / a bus access, which
 // come back to ST_EXEC.
 `define OPV opv_q
-`define RD(s, p) begin ph <= p; if (eak == 2'd2) bus(1'b0, s, eaa, 32'd0, ST_OPV); else st <= ST_OPV; end
+// operand: a register or immediate is taken now, memory when the bus delivers it (rd_mem)
+`define RD(s, p) begin ph <= p; if (eak == 2'd2) begin rd_mem <= 1'b1; bus(1'b0, s, eaa, 32'd0, ST_EXEC); end else opv_q <= eaval(eak, ear, eaa, 32'd0); end
 `define FIN st <= ST_BOUND
 // the result goes into wres first and is written in step 62: one source for the register file and the bus instead of one per instruction
 `define WEA(s, v) begin wres <= (v); wsz <= (s); ph <= 6'd62; end

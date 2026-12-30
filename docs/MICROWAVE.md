@@ -116,3 +116,9 @@ rtl/cpu32/cpu32.sv + cpu32_exec.svh, own core. `sim/run_mw_cpu.sh [instructions]
   the answer is taken out of the MIDI output), controller -> parameter table rtl/mw/mw_cc_tab.svh from tools/gen/gen_mw_cc.py (gearmulator's list).
   rtl/mw/mw_midi.sv: the whole MIDI path; sim/mw_sys now simulates it too (top.sv; SINGLE=1 KNOB=n FWLOG=1). Test: cutoff 127 from the dump, knob
   40 46 50 7f 00 40 -> 7f 7f 7f 7f 00 40. Timing met with seeds 1, 3, 4.
+- CPU32 three clocks shorter in many instructions: no state ST_OPV any more (a register operand is taken in the step itself, a memory operand when the
+  bus delivers it), register direct needs no address step, the opcode goes straight into IR. Lockstep 60 M identical, 8.84 clocks per instruction.
+  Timing met with seeds 1-4 (core clock setup slack 0.44-0.69 ns), 32.7 K ALMs, 492 M10K. Not tried on hardware yet.
+- sim/mw_sys reads the firmware through mw_rom and a DDR3 model (DDRLAT=clocks, default 16), prints where the CPU's clocks go, and PROF=seconds
+  profiles instructions and states from then on. With 4 notes: 4.25 M instructions per second (DDRLAT=30: 4.23 M), cache misses 0.3 %, but still
+  no time in the wait-for-tick loops. 57 % of the clocks are bus accesses (ROM hits 32 %, RAM 11 %): the next gain is a faster ROM hit or prefetch.

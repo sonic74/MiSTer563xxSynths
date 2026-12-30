@@ -1,5 +1,6 @@
 // Whole Microwave II core (rtl/mw/mw_core.sv) with the firmware: boot, LCD, MIDI in, audio out.
 // usage: tb lower.bin upper.bin seconds out.wav [midi schedule: "t:b1,b2,b3 t:..." with t in seconds]
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -38,7 +39,7 @@ int main(int argc, char** argv)
 	Verilated::commandArgs(argc, argv);
 	auto& T = *new Vtop;
 	auto* R = T.rootp;
-	T.clk = 0; T.rst = 1; T.rom_ack = 0; T.u_valid = 0; T.single = 0; T.multi = 0; T.step_valid = 0; T.knob_mode = getenv("KNOB") ? atoi(getenv("KNOB")) : 0;
+	T.clk = 0; T.rst = 1; T.DDRAM_BUSY = 0; T.DDRAM_DOUT_READY = 0; T.u_valid = 0; T.single = 0; T.multi = 0; T.step_valid = 0; T.knob_mode = getenv("KNOB") ? atoi(getenv("KNOB")) : 0;
 	T.lcd_ra = 0;
 	auto tick = [&] { T.clk = 1; T.eval(); T.clk = 0; T.eval(); };
 	for(int i = 0; i < 10; ++i) tick();
@@ -52,12 +53,51 @@ int main(int argc, char** argv)
 	{
 		T.u_valid = 0; T.single = (cyc == 288000000) && getenv("SINGLE");
 		if(!midi.empty() && cyc >= nextMidi && cyc >= uint64_t(midi.front().first * 72e6)) { T.u_valid = 1; T.u_data = midi.front().second; midi.pop_front(); nextMidi = cyc + 23040; }
-		// ROM: 6 clocks per word
-		T.rom_ack = 0;
+		// DDR3: a read of 8 bytes answers after DDRLAT clocks (one at a time)
+		static const int ddrLat = getenv("DDRLAT") ? atoi(getenv("DDRLAT")) : 16;
+		static int ddrCnt = -1; static uint32_t ddrA = 0;
+		T.DDRAM_DOUT_READY = 0;
+		if(ddrCnt > 0 && --ddrCnt == 0) {
+			uint64_t d = 0; for(int i = 0; i < 8; ++i) d |= uint64_t(rom[(ddrA * 8 + i) & 0x3ffff]) << (8 * i);
+			T.DDRAM_DOUT = d; T.DDRAM_DOUT_READY = 1; ddrCnt = -1;
+		}
 		T.eval();
-		if(T.rom_req) { if(++romWait >= 6) { const uint32_t ad = (T.rom_addr << 1) & 0x3ffff; T.rom_data = (rom[ad] << 8) | rom[ad + 1]; T.rom_ack = 1; romWait = 0; } }
-		T.eval();
+		// where the CPU's clocks go
+		static uint64_t st[8] = {}, lastSt[8] = {}, romAcc = 0, romMiss = 0;
+		{
+			const bool act = R->top__DOT__core__DOT__bus_req && !R->top__DOT__core__DOT__bus_ack;
+			int k = 0;	// 0 no access, 1 ROM hit, 2 ROM miss, 3 RAM, 4 other
+			if(act) { if(R->top__DOT__core__DOT__is_rom) k = R->top__DOT__rom__DOT__waiting ? 2 : 1; else if(R->top__DOT__core__DOT__is_ram) k = 3; else k = 4; }
+			++st[k];
+			if(R->top__DOT__rom_ack) ++romAcc;
+		}
+		if(cyc % 72000000 == 71999999) {
+			uint64_t d[5]; uint64_t tot = 0; for(int i = 0; i < 5; ++i) { d[i] = st[i] - lastSt[i]; tot += d[i]; lastSt[i] = st[i]; }
+			printf("  clocks: no access %.1f %%, ROM hit %.1f %%, ROM miss %.1f %%, RAM %.1f %%, peripherals %.1f %%; ROM words %llu, misses %llu (%.1f %%)\n",
+				100.0 * d[0] / tot, 100.0 * d[1] / tot, 100.0 * d[2] / tot, 100.0 * d[3] / tot, 100.0 * d[4] / tot, (unsigned long long)romAcc, (unsigned long long)romMiss, 100.0 * romMiss / std::max<uint64_t>(1, romAcc));
+			romAcc = 0; romMiss = 0;
+		}
 		static uint64_t idle = 0, lastInsn = 0, lastIdle = 0;
+		// profile from PROF seconds on: clocks per instruction class and per CPU state
+		static const double profFrom = getenv("PROF") ? atof(getenv("PROF")) : 1e9;
+		static uint64_t opClk[128] = {}, opCnt[128] = {}, stClk[64] = {}, irClk[65536] = {}, irCnt[65536] = {}, sinceInsn = 0;
+		if(cyc >= profFrom * 72e6) {
+			++sinceInsn; ++stClk[R->top__DOT__core__DOT__cpu__DOT__st & 63];
+			if(T.dbg_insn) { const int o = R->top__DOT__core__DOT__cpu__DOT__op & 127; const int ir = R->top__DOT__core__DOT__cpu__DOT__IR & 0xffff;
+				opClk[o] += sinceInsn; ++opCnt[o]; irClk[ir] += sinceInsn; ++irCnt[ir]; sinceInsn = 0; }
+		}
+		if(cyc == maxCyc - 1 && profFrom < 1e8) {
+			static const char* stn[] = {"RESET","BOUND","FETCH","DECODE","EXEC","EA","EA_EXT","EA_IX","EA_BD","EA_ABSL","EA_IMM","BUS","EXC","DIV","STOP","HALT","DEC2","SHIFT"};
+			static const char* opn[] = {"BAD","ILLEGAL","LINEA","LINEF","PRIV","BIT","MOVEP","IMM","IMMCCR","IMMSR","MOVES","CHK2","MOVE","MOVEA","UNARY","MOVEFSR","MOVEFCCR","MOVETCCR","MOVETSR","CHK","LEA","NBCD","SWAP","PEA","EXT","MOVEM","TST","TAS","MULL","DIVL","TRAP","LINK","UNLK","MOVEUSP","RESET","NOP","STOP","RTE","RTD","RTS","TRAPV","RTR","MOVEC","JSR","JMP","ADDQ","SCC","DBCC","TRAPCC","BCC","MOVEQ","ALU","ALUA","ADDX","BCD","CMPM","MULW","DIVW","EXG","SHR","SHM","TBL","LPSTOP"};
+			uint64_t tot = 0; for(int i = 0; i < 64; ++i) tot += stClk[i];
+			printf("PROFILE states:"); for(int i = 0; i < 18; ++i) if(stClk[i]) printf(" %s %.1f%%", stn[i], 100.0 * stClk[i] / tot); printf("\n");
+			std::vector<int> o; for(int i = 0; i < 63; ++i) if(opCnt[i]) o.push_back(i);
+			std::sort(o.begin(), o.end(), [&](int a, int b) { return opClk[a] > opClk[b]; });
+			for(int i : o) printf("PROFILE op %-8s %5.1f%% of clocks, %9llu times, %.1f clocks each\n", opn[i], 100.0 * opClk[i] / tot, (unsigned long long)opCnt[i], double(opClk[i]) / opCnt[i]);
+			std::vector<int> ir; for(int i = 0; i < 65536; ++i) if(irCnt[i]) ir.push_back(i);
+			std::sort(ir.begin(), ir.end(), [&](int a, int b) { return irClk[a] > irClk[b]; });
+			for(int k = 0; k < 40 && k < (int)ir.size(); ++k) printf("PROFILE opcode %04x %5.1f%% of clocks, %9llu times, %.1f clocks each\n", ir[k], 100.0 * irClk[ir[k]] / tot, (unsigned long long)irCnt[ir[k]], double(irClk[ir[k]]) / irCnt[ir[k]]);
+		}
 		if(T.dbg_insn) { ++insn; const uint32_t pc = T.dbg_pc & 0xffffff; if((pc >= 0x105abc && pc <= 0x105ac4) || (pc >= 0x1004b0 && pc <= 0x1004b4)) ++idle; }
 		if(cyc % 72000000 == 71999999) { printf("second %.0f: %.2f M instructions, %.0f %% in the tick wait loops\n", cyc / 72e6, (insn - lastInsn) / 1e6, 100.0 * (idle - lastIdle) / std::max<uint64_t>(1, insn - lastInsn)); lastInsn = insn; lastIdle = idle; }
 		if(T.dbg_bad) { printf("CPU: instruction not implemented at %06x\n", T.dbg_pc); break; }
@@ -66,6 +106,7 @@ int main(int argc, char** argv)
 		if(T.fw_valid && getenv("FWLOG")) printf("%.3f s to firmware %02x\n", cyc / 72e6, T.fw_data);
 		if(T.mo_valid && getenv("FWLOG")) printf("%.3f s MIDI out %02x\n", cyc / 72e6, T.mo_data);
 		tick();
+		if(T.DDRAM_RD && ddrCnt < 0) { ddrA = T.DDRAM_ADDR & 0x7fff; ddrCnt = ddrLat; ++romMiss; }
 		if(T.audio_strobe)
 		{
 			++frames;
