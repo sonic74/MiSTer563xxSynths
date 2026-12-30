@@ -11,7 +11,7 @@ grep -E "^ *(Error|Critical Warning).*" $W/build.log | cut -c1-220 | sort | uniq
 [ -f $W/output_files/$P.rbf ] || { echo "BUILD FAILED"; exit 1; }
 # memory contents: places without a value become 0 without an error (Quartus takes only one initial block per memory). interp8 has 192 unused ones
 for m in $W/db/$P.r[ao]m*.hdl.mif; do
-	n=$(grep -c ": *X" $m || true); case $m in *interp8*) [ $n = 192 ] && n=0;; esac
+	n=$(grep -c ":[[:space:]]*X" $m || true); case $m in *interp8*) [ $n = 192 ] && n=0;; esac
 	[ $n = 0 ] || { echo "MEMORY WITHOUT CONTENTS: $(basename $m), $n words - no release written"; exit 1; }
 done
 grep -E "Status|ALMs|RAM Blocks|DSP Blocks" $W/output_files/$P.fit.summary
