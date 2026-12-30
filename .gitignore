@@ -21,3 +21,4 @@ __pycache__/
 /releases/*
 # personal
 /AGENTS.md
+/sim/*/obj.log
