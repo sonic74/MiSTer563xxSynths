@@ -58,7 +58,9 @@ int main(int argc, char** argv)
 		T.eval();
 		if(T.rom_req) { if(++romWait >= 6) { const uint32_t ad = (T.rom_addr << 1) & 0x3ffff; T.rom_data = (rom[ad] << 8) | rom[ad + 1]; T.rom_ack = 1; romWait = 0; } }
 		T.eval();
-		if(T.dbg_insn) ++insn;
+		static uint64_t idle = 0, lastInsn = 0, lastIdle = 0;
+		if(T.dbg_insn) { ++insn; const uint32_t pc = T.dbg_pc & 0xffffff; if((pc >= 0x105abc && pc <= 0x105ac4) || (pc >= 0x1004b0 && pc <= 0x1004b4)) ++idle; }
+		if(cyc % 72000000 == 71999999) { printf("second %.0f: %.2f M instructions, %.0f %% in the tick wait loops\n", cyc / 72e6, (insn - lastInsn) / 1e6, 100.0 * (idle - lastIdle) / std::max<uint64_t>(1, insn - lastInsn)); lastInsn = insn; lastIdle = idle; }
 		if(T.dbg_bad) { printf("CPU: instruction not implemented at %06x\n", T.dbg_pc); break; }
 		if(T.dbg_dsp_unimpl) { printf("DSP: instruction not implemented\n"); break; }
 		static int ntx = 0, nrx = 0;

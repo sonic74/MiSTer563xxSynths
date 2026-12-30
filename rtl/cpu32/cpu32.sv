@@ -83,7 +83,7 @@ module cpu32 (
 			4'he: cond = !z && (n == v); default: cond = z || (n != v);
 		endcase
 	endfunction
-	wire ccok = cond(IR[11:8], N, Z, V, C);
+	logic ccok;                           // condition of IR[11:8], registered (IR and the flags are stable when it is used)
 
 	// add / subtract with flags {X N Z V C}; op 0 add, 1 sub, 2 addx, 3 subx (Z only cleared)
 	function automatic logic [36:0] addsub(input logic [1:0] op, input logic [1:0] sz, input logic [31:0] s, input logic [31:0] d,
@@ -109,7 +109,7 @@ module cpu32 (
 	typedef enum logic [5:0] {
 		ST_RESET, ST_BOUND, ST_FETCH, ST_DECODE, ST_EXEC,
 		ST_EA, ST_EA_EXT, ST_EA_IX, ST_EA_BD, ST_EA_ABSL, ST_EA_IMM,
-		ST_BUS, ST_EXC, ST_DIV, ST_STOP, ST_HALT, ST_DEC2, ST_SHIFT
+		ST_BUS, ST_EXC, ST_DIV, ST_STOP, ST_HALT, ST_DEC2, ST_SHIFT, ST_OPV
 	} st_t;
 	st_t st, ret;
 	logic [5:0] ph;                      // step within ST_EXEC
@@ -197,6 +197,8 @@ module cpu32 (
 
 	// the operand of the effective address: register, immediate or the data of the last read
 	wire [31:0] opv = (eak == 2'd2) ? bdat : eaval(eak, ear, eaa, 32'd0);
+	logic [31:0] opv_q;                  // registered in ST_OPV, used by the instruction steps
+	logic [63:0] tbl_a, tbl_d, tbl_m, tbl_p;
 
 	//==============================================================================================
 	// decode
@@ -345,6 +347,9 @@ module cpu32 (
 	logic        w1_en, w2_en;
 	logic [3:0]  w1_i, w2_i;
 	logic [31:0] w1_v, w2_v;
+	logic        w1q_en, w2q_en;
+	logic [3:0]  w1q_i, w2q_i;
+	logic [31:0] w1q_v, w2q_v;
 	task automatic rw(input logic [3:0] i, input logic [31:0] v);
 		if (!w1_en) begin w1_en = 1'b1; w1_i = i; w1_v = v; end
 		else begin w2_en = 1'b1; w2_i = i; w2_v = v; end
@@ -361,7 +366,7 @@ module cpu32 (
 			for (int i = 0; i < 8; i++) begin D[i] <= 32'd0; A[i] <= 32'd0; end
 			osp <= 32'd0; VBR <= 32'd0; CACR <= 32'd0; SFC <= 3'd0; DFC <= 3'd0;
 			{T1, T0, M} <= 3'd0; S <= 1'b1; IM <= 3'd7; {X, N, Z, V, C} <= 5'b00100;	// Z as Musashi after reset
-			PC <= reset_pc; A[7] <= reset_sp; lvl7_q <= 1'b0; stopped <= 1'b0; dbg_bad <= 1'b0; ph <= 6'd0; IR <= 16'd0;
+			PC <= reset_pc; A[7] <= reset_sp; w1q_en <= 1'b0; w2q_en <= 1'b0; lvl7_q <= 1'b0; stopped <= 1'b0; dbg_bad <= 1'b0; ph <= 6'd0; IR <= 16'd0;
 		end else if (ce) begin
 			w1_en = 1'b0; w2_en = 1'b0; w1_i = 4'd0; w2_i = 4'd0; w1_v = 32'd0; w2_v = 32'd0;
 			case (st)
@@ -491,6 +496,8 @@ module cpu32 (
 				end else st <= ST_EXEC;
 			end
 
+			ST_OPV: begin opv_q <= opv; st <= ST_EXEC; end
+
 			// ------------------------------------------------------------------------------------
 			ST_SHIFT: begin
 				if (shn == 6'd0) begin
@@ -522,8 +529,11 @@ module cpu32 (
 			end
 			default: st <= ST_HALT;
 			endcase
-			if (w1_en) begin if (w1_i[3]) A[w1_i[2:0]] <= w1_v; else D[w1_i[2:0]] <= w1_v; end
-			if (w2_en) begin if (w2_i[3]) A[w2_i[2:0]] <= w2_v; else D[w2_i[2:0]] <= w2_v; end
+			// the writes reach the register file one clock later (timing); no step reads a register in the clock after writing it
+			w1q_en <= w1_en; w1q_i <= w1_i; w1q_v <= w1_v; w2q_en <= w2_en; w2q_i <= w2_i; w2q_v <= w2_v;
+			if (w1q_en) begin if (w1q_i[3]) A[w1q_i[2:0]] <= w1q_v; else D[w1q_i[2:0]] <= w1q_v; end
+			if (w2q_en) begin if (w2q_i[3]) A[w2q_i[2:0]] <= w2q_v; else D[w2q_i[2:0]] <= w2q_v; end
+			ccok <= cond(IR[11:8], N, Z, V, C);
 		end
 	end
 endmodule

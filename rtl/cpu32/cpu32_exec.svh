@@ -1,8 +1,8 @@
 // cpu32: execution of one instruction, included in the ST_EXEC state of cpu32.sv. ph is the step, 63 = finish after a write.
 // Each step either finishes (st <= ST_BOUND), goes on with the next step or calls the address engine (ea) / a bus access, which
 // come back to ST_EXEC.
-`define OPV opv
-`define RD(s, p) begin ph <= p; if (eak == 2'd2) bus(1'b0, s, eaa, 32'd0, ST_EXEC); end
+`define OPV opv_q
+`define RD(s, p) begin ph <= p; if (eak == 2'd2) bus(1'b0, s, eaa, 32'd0, ST_OPV); else st <= ST_OPV; end
 `define FIN st <= ST_BOUND
 // the result goes into wres first and is written in step 62: one source for the register file and the bus instead of one per instruction
 `define WEA(s, v) begin wres <= (v); wsz <= (s); ph <= 6'd62; end
@@ -719,25 +719,27 @@ else case (op)
 		end
 		6'd3: begin sv <= bdat; ph <= 6'd4; bus(1'b0, EXT[7:6], dea + (32'd1 << EXT[7:6]), 32'd0, ST_EXEC); end
 		6'd4: begin dv <= bdat; ph <= 6'd5; end
-		default: begin
-			logic [63:0] a, b, diff, res, m;
-			logic [31:0] dx;
-			logic [7:0] fr;
-			logic sg, nr;
-			sg = EXT[11]; nr = EXT[10];
+		6'd5: begin
+			logic [63:0] a, b, m;
 			m = EXT[7:6] == 2'd0 ? 64'hff : EXT[7:6] == 2'd1 ? 64'hffff : 64'hffffffff;
-			dx = D[EXT[14:12]];
-			fr = dx[7:0];
 			a = {32'd0, sv} & m; b = {32'd0, dv} & m;
-			if (sg) begin
+			if (EXT[11]) begin
 				a = EXT[7:6] == 2'd0 ? {{56{a[7]}}, a[7:0]} : EXT[7:6] == 2'd1 ? {{48{a[15]}}, a[15:0]} : {{32{a[31]}}, a[31:0]};
 				b = EXT[7:6] == 2'd0 ? {{56{b[7]}}, b[7:0]} : EXT[7:6] == 2'd1 ? {{48{b[15]}}, b[15:0]} : {{32{b[31]}}, b[31:0]};
 			end
-			diff = b - a;
-			if (!sg) diff = diff & m;
-			if (!nr) res = ((a + 64'($signed(diff * {56'd0, fr}) >>> 8)) & m) | ({32'd0, dx} & ~m);
-			else res = (a << 8) + diff * {56'd0, fr};
-			if (!sg && nr && EXT[7:6] != 2'd2) res = res & m;
+			tbl_a <= a; tbl_d <= EXT[11] ? b - a : (b - a) & m; tbl_m <= m;
+			ph <= 6'd6;
+		end
+		6'd6: begin tbl_p <= tbl_d * {56'd0, D[EXT[14:12]][7:0]}; ph <= 6'd7; end
+		default: begin
+			logic [63:0] res;
+			logic [31:0] dx;
+			logic sg, nr;
+			sg = EXT[11]; nr = EXT[10];
+			dx = D[EXT[14:12]];
+			if (!nr) res = ((tbl_a + 64'($signed(tbl_p) >>> 8)) & tbl_m) | ({32'd0, dx} & ~tbl_m);
+			else res = (tbl_a << 8) + tbl_p;
+			if (!sg && nr && EXT[7:6] != 2'd2) res = res & tbl_m;
 			if (sg && !nr) rw({1'b0, 3'(EXT[14:12])}, EXT[7:6] == 2'd0 ? {{24{res[7]}}, res[7:0]} : EXT[7:6] == 2'd1 ? {{16{res[15]}}, res[15:0]} : res[31:0]);
 			else rw({1'b0, 3'(EXT[14:12])}, res[31:0]);
 			N <= EXT[7:6] == 2'd0 && res[7];

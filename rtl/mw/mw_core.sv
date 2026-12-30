@@ -46,11 +46,8 @@ module mw_core #(
 	logic [31:0] bus_addr, bus_wdata, bus_rdata;
 	logic [2:0]  irq_level, irq_ack_level;
 	logic [7:0]  irq_vector;
-	// the CPU runs at half the clock (multicycle paths in the .sdc)
-	logic cpu_ce;
-	always_ff @(posedge clk) cpu_ce <= rst ? 1'b0 : !cpu_ce;
 	cpu32 cpu (
-		.clk, .rst, .ce(cpu_ce), .reset_pc(32'h00100100), .reset_sp(32'd0),
+		.clk, .rst, .ce(1'b1), .reset_pc(32'h00100100), .reset_sp(32'd0),
 		.bus_req, .bus_we, .bus_prog, .bus_sz, .bus_addr, .bus_wdata, .bus_rdata, .bus_ack,
 		.irq_level, .irq_vector, .irq_ack, .irq_ack_level,
 		.reset_out(), .stopped(), .dbg_hold(1'b0), .dbg_insn, .dbg_pc, .dbg_bad
@@ -60,7 +57,7 @@ module mw_core #(
 	// bus: an access is split into byte or word cycles
 	//==============================================================================================
 	logic [1:0]  part;                     // word of a long
-	logic        busy, wait_ram;
+	logic        wait_ram;
 	logic [31:0] acc;                      // read data collected
 	logic [2:0]  nparts;
 	logic [20:0] ca;                       // address of the current cycle
@@ -89,7 +86,8 @@ module mw_core #(
 	// 64 KB in two byte wide halves, $10000-$1ffff is a 256 byte block (repeating).
 	logic [7:0] rh_q, rl_q, xh_q, xl_q;
 	logic       hi_q;
-	wire ram_we = bus_req && busy && is_ram && bus_we && !wait_ram;
+	wire act = bus_req && !bus_ack;           // a CPU access is being done
+	wire ram_we = act && is_ram && bus_we && !wait_ram;
 	wire wh = ram_we && (cword || !ca[0]);
 	wire wl = ram_we && (cword || ca[0]);
 	ram_sdp #(.AW(15), .DW(8)) ramh (.clk, .we(wh && !ca[16]), .wa(ca[15:1]), .wd(cword ? cwd[15:8] : cwd[7:0]), .re(1'b1), .ra(ca[15:1]), .q(rh_q));
@@ -104,8 +102,8 @@ module mw_core #(
 	// peripherals
 	logic [15:0] per_rd, hdi_rd;
 	logic rom_ack_q;
-	wire per_req = bus_req && busy && !bus_ack && is_per;
-	wire hdi_req = bus_req && busy && !bus_ack && is_hdi && !is_ram && !is_rom;
+	wire per_req = act && is_per;
+	wire hdi_req = act && is_hdi && !is_ram && !is_rom;
 
 	// read data of this cycle (combinational for peripherals, after one cycle for RAM, with rom_ack for ROM)
 	logic [15:0] cyc_rd;
@@ -118,16 +116,15 @@ module mw_core #(
 		else if (is_per) begin cyc_done = 1'b1; cyc_rd = per_rd; end
 		else cyc_done = 1'b1;                                             // unmapped: 0, HI08 B/C included
 	end
-	assign rom_req = bus_req && busy && is_rom && !bus_we && !rom_ack_q;
+	assign rom_req = act && is_rom && !bus_we && !rom_ack_q;
 	assign rom_addr = ca[17:1];
 
 	always_ff @(posedge clk) begin
 		rom_ack_q <= 1'b0;
 		if (!bus_req) bus_ack <= 1'b0;          // the acknowledge stays until the CPU (with its clock enable) takes the request away
-		if (rst) begin busy <= 1'b0; part <= 2'd0; wait_ram <= 1'b0; acc <= 32'd0; bus_ack <= 1'b0; end
-		else if (bus_req && !bus_ack) begin
-			if (!busy) begin busy <= 1'b1; part <= 2'd0; wait_ram <= 1'b0; acc <= 32'd0; end
-			else if (is_ram && !bus_we && !wait_ram) wait_ram <= 1'b1;            // RAM read data next cycle
+		if (rst) begin part <= 2'd0; wait_ram <= 1'b0; acc <= 32'd0; bus_ack <= 1'b0; end
+		else if (act) begin
+			if (is_ram && !bus_we && !wait_ram) wait_ram <= 1'b1;                   // RAM read data next cycle
 			else if (cyc_done) begin
 				logic [31:0] na;
 				wait_ram <= 1'b0;
@@ -135,7 +132,7 @@ module mw_core #(
 				na = cword ? {acc[15:0], cyc_rd} : {acc[23:0], cyc_rd[7:0]};
 				acc <= na;
 				if ({1'b0, part} + 3'd1 == nparts) begin
-					busy <= 1'b0; bus_ack <= 1'b1;
+					part <= 2'd0; acc <= 32'd0; bus_ack <= 1'b1;
 					bus_rdata <= bus_sz == 2'd2 ? na : bus_sz == 2'd1 ? {16'd0, na[15:0]} : {24'd0, na[7:0]};
 				end else part <= part + 2'd1;
 			end
