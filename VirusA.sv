@@ -37,12 +37,14 @@ localparam CONF_STR = {
 	"F2,MIDSYX,Load sounds;",
 	"F1,ROM,Load firmware;",
 	"-;",
+	"O[15],Play mode,Single,Multi;",
 	"SC0,SYX,My sound bank;",
 	"R[8],Save sound;",
 	"T[1],Next program;",
 	"T[2],Previous program;",
 	"O[11],MIDI out,Off,Sound changes;",
 	"R[12],Send sound;",
+	"R[14],Demo song on/off;",
 	"O[10:9],Knobs,Direct,No jump,Relative 1/127,Relative 65/63;",
 	"O[7:3],MIDI channel,Omni,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16;",
 	"O[13],Video,31 kHz (VGA/HDMI),15 kHz interlaced;",
@@ -129,12 +131,22 @@ wire        strobe, running, rom_bad, midi_act, edited;
 wire [10:0] program_no;
 wire  [7:0] program_ver;
 wire [79:0] program_name;
+wire        multi;
+wire  [6:0] multi_no;
+// demo song: OSD, key D
+reg  demo_req, trg14, kd, kd_q, ktg;
+always @(posedge clk_sys) begin
+	trg14 <= status[14]; ktg <= ps2_key[10]; kd_q <= kd;
+	if (ktg != ps2_key[10] && ps2_key[7:0] == 8'h23) kd <= ps2_key[9];
+	demo_req <= (status[14] & ~trg14) | (kd & ~kd_q);
+	if (core_rst) begin kd <= 1'b0; demo_req <= 1'b0; end
+end
 virus_core #(.CLK_HZ(72000000)) virus_core (
 	.clk(clk_sys), .rst(core_rst),
 	.rom_req, .rom_addr, .rom_ack, .rom_data,
 	.midi_rx(UART_RXD), .midi_channel(status[7:3]),
 	.step_valid, .step, .bank_next, .user_count, .user_loaded,
-	.eb_wr, .eb_addr, .eb_data, .eb_raddr, .eb_q, .midi_out(status[11]), .send_req(status[12] & ~trg[12]), .midi_tx(UART_TXD), .knob_mode, .save_req, .save, .save_new, .save_slot, .bank_busy, .save_copied, .save_done, .save_done_new, .save_result, .saved_slot, .save_digits, .my_count, 
+	.eb_wr, .eb_addr, .eb_data, .eb_raddr, .eb_q, .midi_out(status[11]), .send_req(status[12] & ~trg[12]), .midi_tx(UART_TXD), .knob_mode, .save_req, .demo_req, .demo(), .multi_mode(status[15]), .multi, .multi_no, .save, .save_new, .save_slot, .bank_busy, .save_copied, .save_done, .save_done_new, .save_result, .saved_slot, .save_digits, .my_count, 
 	.program_no, .edited, .program_name, .program_ver,
 	.cc_valid, .cc_num, .cc_val, .running, .rom_bad, .midi_activity(midi_act), .audio_l(al), .audio_r(ar), .audio_strobe(strobe)
 );
@@ -158,6 +170,7 @@ always @(posedge clk_sys) begin
 	if (user_failed) begin msg <= 28'd200000000; msg_text <= "no sounds!      "; end
 	if (bank_ok) begin msg <= 28'd100000000; msg_text <= "sound bank ready"; end
 	if (bank_bad) begin msg <= 28'd250000000; msg_text <= "not a sound bank"; end
+	if (multi && save_req) begin msg <= 28'd200000000; msg_text <= "only in single  "; end
 	if (save_done) begin
 		msg <= (save_result == 0) ? 28'd100000000 : 28'd200000000;
 		case (save_result)
@@ -173,7 +186,8 @@ end
 wire  [15:0] model = (program_ver < 6 || program_no >= 1280) ? "  " : (program_ver == 6) ? "B " : (program_ver == 7) ? "C " : "TI";
 status_video status_video (
 	.clk(clk_sys), .il(status[13]), .ce_pix(CE_PIXEL), .hs(VGA_HS), .vs(VGA_VS), .de(VGA_DE), .f1(VGA_F1), .r(VGA_R), .g(VGA_G), .b(VGA_B),
-	.program_no, .program_name, .edited, .model, .midi_channel(status[7:3]), .msg_on(msg != 0), .msg(msg_text), .running(running && !core_rst), .rom_bad, .rom_loaded, .midi(midi_act), .cc_valid, .cc_num, .cc_val, .strobe, .l(out_l), .r_in(out_r)
+	.program_no(multi ? {4'd12, multi_no} : program_no), .program_name, .edited(edited & ~multi), .model(multi ? "  " : model), .midi_channel(multi ? 5'd0 : status[7:3]),   // bank letter M
+	 .msg_on(msg != 0), .msg(msg_text), .running(running && !core_rst), .rom_bad, .rom_loaded, .midi(midi_act), .cc_valid, .cc_num, .cc_val, .strobe, .l(out_l), .r_in(out_r)
 );
 assign LED_USER = midi_act | ioctl_download;
 endmodule

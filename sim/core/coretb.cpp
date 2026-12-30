@@ -6,7 +6,11 @@
 #include <vector>
 #include <deque>
 #include "Vvirus_core.h"
+#include "Vvirus_core___024root.h"
 #include "verilated.h"
+#include <string>
+#include <sstream>
+#include <fstream>
 int main(int argc, char** argv)
 {
 	std::vector<uint32_t> rom(0x18000);
@@ -17,6 +21,7 @@ int main(int argc, char** argv)
 	T.rst = 1; T.midi_rx = 1; T.midi_channel = 0; for(int i = 0; i < 20; ++i) tick(); T.rst = 0;
 	const int bit = 72000000 / 31250; std::deque<int> bits; int bcnt = 0, lat = 0; uint64_t frames = 0; int prog = -1; bool run = false;
 	auto send = [&](std::initializer_list<int> m) { for(int b : m) { bits.push_back(0); for(int i = 0; i < 8; ++i) bits.push_back((b >> i) & 1); bits.push_back(1); } };
+	const bool getenv_events = getenv("EVENTS"); T.multi_mode = 0;
 	for(uint64_t cyc = 0; frames < maxFrames; ++cyc)
 	{
 		T.rom_ack = 0;
@@ -32,7 +37,7 @@ int main(int argc, char** argv)
 		{
 			wav.push_back(T.audio_l); wav.push_back(T.audio_r); ++frames;
 			const int64_t g = int64_t(frames) - 26 - 5960;       // schedule of systb "mono", 26 frames start-up difference
-			if(g >= 0 && g % 512 == 0)
+			if(g >= 0 && g % 512 == 0 && !getenv_events)
 			{
 				const int k = int(g / 512);
 				if(k == 0) send({0x90, 60, 100}); else if(k < 40) send({0xb0, 40, (k * 3) & 127}); else if(k == 40) send({0x80, 60, 0});
@@ -40,7 +45,15 @@ int main(int argc, char** argv)
 				else if(k == 100) send({0x80, 48, 0}); else if(k == 101) send({0x80, 55, 0});
 			}
 		}
-		T.step_valid = 0;
+		T.step_valid = 0; T.demo_req = 0;
+		// EVENTS=file: lines "frame demo | mode 0/1 | step n | midi hex bytes..." instead of the notes. WLOG=file: words for the DSP, see sim/sys/replay.cpp
+		static std::ifstream ev(getenv("EVENTS") ? getenv("EVENTS") : "/dev/null"); static std::string line; static bool have = false; static FILE* wl = getenv("WLOG") ? fopen(getenv("WLOG"), "w") : nullptr;
+		if(getenv_events && T.audio_strobe)
+		{
+			if(!have) have = bool(std::getline(ev, line));
+			if(have) { std::istringstream is(line); uint64_t at; std::string c; int x; is >> at >> c; if(frames >= at) { have = false; if(c == "demo") T.demo_req = 1; else if(c == "mode") { is >> x; T.multi_mode = x; } else if(c == "step") { is >> x; T.step = uint8_t(x); T.step_valid = 1; } else while(is >> std::hex >> x) send({x}); } }
+		}
+		if(wl && T.rootp->virus_core__DOT__rx_wr) { static int fl = 0; const uint32_t d = T.rootp->virus_core__DOT__rx_data; if(d >> 24) fl = d & 3; else if(frames >= 2040) fprintf(wl, "%llu %d %06x\n", (unsigned long long)frames, fl, d); }
 		if(getenv("STEPS") && T.audio_strobe)
 		{
 			// +1 +1 +1 +10 within one load, later bank, later -1 twice
@@ -54,5 +67,5 @@ int main(int argc, char** argv)
 	auto w32 = [&](uint32_t v) { fwrite(&v, 4, 1, o); }; auto w16 = [&](uint16_t v) { fwrite(&v, 2, 1, o); };
 	fwrite("RIFF", 1, 4, o); w32(36 + n); fwrite("WAVEfmt ", 1, 8, o); w32(16); w16(3); w16(2); w32(46875); w32(46875 * 8); w16(8); w16(32); fwrite("data", 1, 4, o); w32(n);
 	float pk = 0; for(int32_t v : wav) { const float x = float(int32_t(uint32_t(v) << 8) >> 8) / 8388608.0f; pk = std::max(pk, std::fabs(x)); fwrite(&x, 4, 1, o); }
-	fclose(o); printf("wrote %llu frames, peak %f\n", (unsigned long long)frames, pk); return 0;
+	fclose(o); fflush(nullptr); printf("wrote %llu frames, peak %f\n", (unsigned long long)frames, pk); return 0;
 }

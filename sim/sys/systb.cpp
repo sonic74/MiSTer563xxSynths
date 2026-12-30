@@ -25,12 +25,31 @@ using namespace virusLib;
 
 static bool g_voices = false, g_mono = false;
 
+// test "words": the words of a file (WORDS=file, "frame flags word", see replay.cpp) instead of gearmulator's microcontroller
+struct Word { int64_t t; int f; uint32_t d; };
+static std::vector<Word> g_words; static size_t g_wi = 0; static dsp56k::HDI08* g_hdi = nullptr;
+static void wordFrame(const int64_t f)
+{
+	static int left = 0; static uint32_t inPreset = 0, last = 0, lastf = 0; static bool wait = false; auto& h = *g_hdi;
+	while(h.hasTX()) { const uint32_t t = h.readTX(); if(left) { if(!--left) { wait = false; printf("%lld: answer\n", (long long)f); } } else if(t == 0xf400f4) left = 86; }
+	while(g_wi < g_words.size() && f >= g_words[g_wi].t && h.rxData().size() < 8)
+	{
+		const auto& w = g_words[g_wi]; if(wait && w.d == 0xf47555) break;
+		if(uint32_t(w.f) != lastf) { if(!h.rxData().empty()) break; h.setHostFlags(w.f & 1, w.f >> 1); lastf = w.f; }
+		h.writeRX(&w.d, 1); ++g_wi;
+		if(inPreset && inPreset-- == 86) wait = (w.d >> 16) < 6;
+		if(last == 0xf47555) { inPreset = 86; printf("%lld: preset %06x\n", (long long)f, w.d); }
+		last = w.d;
+	}
+}
+
 // host actions of one audio frame, the same for both DSPs
 static void hostFrame(Microcontroller& mc, const uint64_t _f)
 {
 	// SHIFT: start-up of the firmware takes a slightly different number of audio frames on the two DSPs
 	static const int64_t shift = getenv("SHIFT") ? atoi(getenv("SHIFT")) : 0;
 	const uint64_t f = static_cast<int64_t>(_f) > shift ? _f - shift : 0;
+	if(!g_words.empty()) { wordFrame(int64_t(_f)); return; }
 	mc.getMidiQueue(0).onAudioWritten();
 	mc.process();
 	if(!f) return;
@@ -128,6 +147,7 @@ int main(int argc, char* argv[])
 	if(!rom.isValid()) { printf("invalid rom\n"); return 1; }
 	DspSingle dsp(0x40000, false, nullptr, true);
 	Microcontroller mc(dsp, rom, false);
+	g_hdi = &dsp.getHDI08(); if(getenv("WORDS")) { FILE* wf = fopen(getenv("WORDS"), "r"); long long t; int fl; unsigned d; while(fscanf(wf, "%lld %d %x", &t, &fl, &d) == 3) g_words.push_back({t, fl, d}); fclose(wf); }
 	std::vector<float> wav;
 	wav.reserve(maxFrames * 2 + 16);
 

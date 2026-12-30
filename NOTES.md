@@ -123,7 +123,19 @@
       $2EB4 = LCD command, $2EF9 = LCD character. Its knob modes are called Off, Jump, Snap, Rel ($F5B7).
 - [x] MIDI output: rtl/sound_send.sv, single dump of the edit buffer (OSD, dump request, optional after every sound change), also meant for MitMIDI
       (~/mitmidi, separate project). Controllers are not echoed. Test: sim/run_files.sh send. Not tried on hardware yet (does midilink pass SysEx on?).
-- [ ] Ideas: receive single dumps over MIDI (same parser), multi mode, SysEx, user port MIDI, UI.
+- [x] Demo song: in the second OS file at flash $20002-$29853, behind the ROM sounds. Format as in gearmulator's demoplayback.cpp: packets for the DSP (F0 75 55 .. F7, a multi and
+      15 sounds, 3 bytes per word) and MIDI messages, each followed by a delay in ticks; FC = end. F1 EA ED = reload value of timer 2: 4630 us per tick (12 MHz crystal, seen from the baud
+      rate setup), 24 ticks = 1/16 at 135 BPM, 170 s. gearmulator uses 54 x 4 samples = 4608 us, by ear. virus_host.sv plays it (states D_*), data in boot.rom (header words 5, 6).
+      How the original starts it is unknown. Test: sim/run_demo.sh (all 27705 words and their time against sim/sys/demoref.cpp).
+- [x] Multi mode: 128 multis at flash $8000 of the second OS file (boot.rom header words 7, 8). Settings $7A = 2, multi to $116000, sounds of the parts to $10pp00, each confirmed by the DSP
+      ($F400F4) within about 1 ms: 50 ms for everything. Part settings: 32 bank, 48 program, 64 channel, 240 flags (bit 6: program change enabled; gearmulator ignores it).
+      Test: sim/run_multi.sh (words against the OS files).
+      Audio of the whole core cannot be compared bit by bit here: oscillator phases depend on how fast the DSP works while the sounds are loaded, gearmulator deviates from itself with REFSPEED=65/90
+      (systb with WORDS=file). Memory after loading: only running counters, phases and the random generator differ. Therefore lockstep: MULTI=file sim/cosim (file from sim/multi/dumps.py).
+      This found a DSP bug: ADD/SUB #long did not sign-extend the immediate (only CMP did); negative ones occur at two places of the Virus OS, not in the Microwave's. Fixed
+      in dsp56k_uop.svh; multis 0, 10 (50M instructions) and 3, 6, 9, 17, 20, 22 (30M) without a difference.
+      sim/core/coretb: EVENTS=file, WLOG=file; sim/sys/replay plays the logged words on gearmulator's DSP (demo song: bit-identical for the first 3 s, then single words fall into other blocks).
+- [ ] Ideas: receive single dumps over MIDI (same parser), SysEx, user port MIDI, UI.
 - Test bench pitfalls: pgrep -f in a wait loop matches itself; peripheral reads behind a REP (fixed in cosim.cpp).
 - [ ] Older notes:: reference run of Virus A in interpreter; memory heat map, opcode histogram,
       cycles/sample; later instruction traces for RTL compare

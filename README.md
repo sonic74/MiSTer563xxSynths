@@ -12,6 +12,7 @@ instruction by instruction; in the test pieces the output of the whole core is b
 
 ## Installation
 1. The core reads the firmware as one ROM image, `boot.rom` (layout: see `rtl/virus_host.sv`). Do not pass `boot.rom` on, it contains the firmware.
+   Multi mode and the demo song need a current `boot.rom` (older ones work for everything else).
 2. Copy to the SD card: the core `VirusA_<date>.rbf` to `_Other/`, `boot.rom` to `games/VirusA/`.
 3. Optional, for saving sounds: create an empty sound bank on the MiSTer, `head -c 65536 /dev/zero > "/media/fat/games/VirusA/My sounds 1.syx"`
 4. Connect a USB MIDI keyboard, start the core and set in the OSD's system page: *UART mode* MIDI, *MidiLink* USB, 31250 baud.
@@ -23,12 +24,23 @@ instruction by instruction; in the test pieces the output of the whole core is b
 | up / down, page up / down | up / down | program +10 / -10 |
 | B | definable | next bank |
 | S | definable | save the sound |
+| D | - | demo song on / off (also in the OSD) |
 
-- Single mode with 16-bit stereo output at the usual MiSTer audio outputs. Notes, controllers, pitch bend, program change; bank select is CC 32 (0 = A, 1 = B ...).
+- Single and multi mode with 16-bit stereo output at the usual MiSTer audio outputs. Notes, controllers, pitch bend, program change; bank select is CC 32 (0 = A, 1 = B ...).
 - Controllers are those of the Virus A, e.g. 40 cutoff, 42 resonance, 17 oscillator 1 shape. The display shows name and value.
 - Display, laid out like the original LCD: MIDI channel (blank: omni), bank and program (bank letter in lower case: changed and not saved), name.
   Right of it: Virus model if a sound was made for a newer one, MIDI lamp, output level. Below: waveform (left cyan, right orange) and spectrum (30 Hz - 20 kHz).
 - Red background: wrong ROM file. Dark yellow: no ROM file.
+
+### Multi mode
+OSD *Play mode: Multi*. The programs are now the 128 multis of the original (bank letter M; 0 to 23 are finished ones, most of the others are empty templates called "Multi").
+Each of the 16 parts has its own sound and MIDI channel, the OSD's MIDI channel has no meaning here. Notes and controllers go to the parts on their channel; program change and
+bank select (CC 32) select a new sound for these parts, if the multi allows program changes. All parts share the 12 voices. Multis cannot be edited or saved, the knob modes, *Save sound* and *Send sound* work in
+single mode only. Switching the mode or the multi stops all notes; back in single mode the sound is loaded again, so save changes before.
+
+### Demo song
+The demo song of the original firmware (almost three minutes, 16 parts). *Demo song on/off* or key D starts and stops it, another program or the end of the song stop it, too. Afterwards the
+sound or multi is loaded again: **unsaved changes are lost**. MIDI input is ignored while the song plays.
 
 ### Banks
 A and B: factory sounds. C to J: *Load sounds* in the OSD, `.syx` or `.mid` with up to 1024 single dumps; sounds for the Virus B, C and TI play too, but without
@@ -51,12 +63,12 @@ both ends; parameters with few settings use the whole knob. *Relative 1/127* and
 always with the current sound). With *MIDI out: Sound changes* every newly selected sound is sent, after bank select and program change if it was selected at the core.
 
 ## Limits
-Not implemented: multi mode, SysEx input over MIDI (load files instead), the vocoder's and other audio inputs, outputs 2 and 3, saving arpeggiator changes, MIDI on the user port.
+Not implemented: editing and saving multis, SysEx input over MIDI (load files instead), the vocoder's and other audio inputs, outputs 2 and 3, saving arpeggiator changes, MIDI on the user port.
 
 ## Building and testing
 `./build.sh` builds the core with Quartus 17 in docker; a result that misses the timing is not released (try `SEED=2 ./build.sh`).
 For the tests run `tools/setup_ref.sh` once (fetches gearmulator). `sim/run_cosim.sh`: DSP against gearmulator, instruction by instruction. `sim/run_core.sh 1.3`: sound of the whole
-core. `sim/run_files.sh [bank|knob|send]`: files, saving, knobs, MIDI output. Details and history: [NOTES.md](NOTES.md).
+core. `sim/run_files.sh [bank|knob|send]`: files, saving, knobs, MIDI output. `sim/run_multi.sh`, `sim/run_demo.sh`: multi mode, demo song. Details and history: [NOTES.md](NOTES.md).
 
 ## Video
 OSD *Video*: 31 kHz (640x480, 60 Hz, for VGA and HDMI) or 15 kHz interlaced (640x480i, 15.7 kHz, 59.8 Hz, for TVs and 15 kHz monitors;
