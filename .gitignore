@@ -3,6 +3,7 @@
 /*.zip
 boot.rom
 *.syx
+*.sav
 *.mid
 *.bin
 /sim/files/data/

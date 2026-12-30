@@ -26,6 +26,14 @@ module mw_rom (
 	output logic [31:0] fdata,
 	input  logic        take, take2,      // word / long taken from the buffer in this clock
 
+	// second port, 8 bytes, for mw_flash: byte n of the image in bits 8n+7:8n; held until ack. A write drops the line from the cache.
+	input  logic        m_req, m_we,
+	input  logic [17:3] m_addr,
+	input  logic [7:0]  m_be,
+	input  logic [63:0] m_wd,
+	output logic [63:0] m_rd,
+	output logic        m_ack,
+
 	input  logic        DDRAM_BUSY,
 	output logic [7:0]  DDRAM_BURSTCNT,
 	output logic [28:0] DDRAM_ADDR,
@@ -47,9 +55,9 @@ module mw_rom (
 	logic [63:0] line_q; logic [5:0] tag_q;
 	logic        fill; logic [9:0] fill_i; logic [63:0] fill_d; logic [5:0] fill_t;
 	logic [9:0] ri; logic [17:1] ra_q; logic look;
-	logic flush; logic [9:0] flush_i;
+	logic flush, inv, m_wait; logic [9:0] flush_i;
 	ram_sdp #(.AW(10), .DW(64)) cdat (.clk, .we(fill), .wa(fill_i), .wd(fill_d), .re(1'b1), .ra(ri), .q(line_q));
-	ram_sdp #(.AW(10), .DW(6))  ctag (.clk, .we(fill || flush), .wa(flush ? flush_i : fill_i), .wd(flush ? 6'd0 : fill_t), .re(1'b1), .ra(ri), .q(tag_q));
+	ram_sdp #(.AW(10), .DW(6))  ctag (.clk, .we(fill || flush || inv), .wa(flush ? flush_i : fill_i), .wd((flush || inv) ? 6'd0 : fill_t), .re(1'b1), .ra(ri), .q(tag_q));
 
 	// instruction buffer. The lookup for the next line takes the cache RAM when no other lookup runs (all conditions registered);
 	// a line that is not in the cache is not fetched ahead (pf_miss)
@@ -75,7 +83,7 @@ module mw_rom (
 	endtask
 
 	always_ff @(posedge clk) begin
-		ack <= 1'b0; fill <= 1'b0; look <= 1'b0; pfl <= pfgo;
+		ack <= 1'b0; fill <= 1'b0; inv <= 1'b0; m_ack <= 1'b0; look <= 1'b0; pfl <= pfgo;
 		if (pfl) begin
 			if (tag_q == {1'b1, nt[17:13]}) begin nl <= line_q; nv <= 1'b1; end else pf_miss <= 1'b1;
 		end
@@ -91,8 +99,14 @@ module mw_rom (
 			if (pend) begin
 				pend <= 1'b0; DDRAM_WE <= 1'b1;
 				DDRAM_ADDR <= {4'b0011, 8'd0, wa[17:3]}; DDRAM_DIN <= {8{wd}}; DDRAM_BE <= 8'd1 << wa[2:0];
-			end else if (req && !waiting && !ack && look && !(tag_q == {1'b1, ra_q[17:13]} && ra_q == addr)) begin
+			end else if (!m_wait && req && !waiting && !ack && look && !(tag_q == {1'b1, ra_q[17:13]} && ra_q == addr)) begin
 				DDRAM_RD <= 1'b1; DDRAM_ADDR <= {4'b0011, 8'd0, addr[17:3]}; DDRAM_BE <= 8'hff; waiting <= 1'b1;
+			end else if (m_req && !m_ack && !m_wait && !waiting && !fill && !flush) begin
+				DDRAM_ADDR <= {4'b0011, 8'd0, m_addr}; DDRAM_BE <= m_we ? m_be : 8'hff; DDRAM_DIN <= m_wd;
+				if (m_we) begin
+					DDRAM_WE <= 1'b1; m_ack <= 1'b1; inv <= 1'b1; fill_i <= m_addr[12:3];
+					cv <= 1'b0; nv <= 1'b0; pfl <= 1'b0;
+				end else begin DDRAM_RD <= 1'b1; m_wait <= 1'b1; end
 			end
 		end
 		// lookup: the cache RAM gives the line one cycle after the address
@@ -105,6 +119,7 @@ module mw_rom (
 				look <= 1'b0;
 			end
 		end
+		if (m_wait && DDRAM_DOUT_READY) begin m_wait <= 1'b0; m_ack <= 1'b1; m_rd <= DDRAM_DOUT; end
 		if (waiting && DDRAM_DOUT_READY) begin
 			// DDR3 delivers the bytes of the line in address order from bit 0: byte 0 = DOUT[7:0]
 			logic [63:0] be;
@@ -113,6 +128,6 @@ module mw_rom (
 			ack <= 1'b1; data <= pick(be, addr[2:1]); two <= addr[2:1] != 2'd3;
 			if (prog) newline(be);
 		end
-		if (reset) begin pend <= 1'b0; waiting <= 1'b0; DDRAM_WE <= 1'b0; DDRAM_RD <= 1'b0; loaded <= 1'b0; bad <= 1'b0; flush <= 1'b1; flush_i <= 0; cv <= 1'b0; nv <= 1'b0; pfl <= 1'b0; pf_miss <= 1'b0; end
+		if (reset) begin pend <= 1'b0; waiting <= 1'b0; m_wait <= 1'b0; DDRAM_WE <= 1'b0; DDRAM_RD <= 1'b0; loaded <= 1'b0; bad <= 1'b0; flush <= 1'b1; flush_i <= 0; cv <= 1'b0; nv <= 1'b0; pfl <= 1'b0; pf_miss <= 1'b0; end
 	end
 endmodule

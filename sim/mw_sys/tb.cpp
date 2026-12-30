@@ -40,10 +40,14 @@ int main(int argc, char** argv)
 	auto& T = *new Vtop;
 	auto* R = T.rootp;
 	T.clk = 0; T.rst = 1; T.DDRAM_BUSY = 0; T.DDRAM_DOUT_READY = 0; T.u_valid = 0; T.single = 0; T.multi = 0; T.step_valid = 0; T.knob_mode = getenv("KNOB") ? atoi(getenv("KNOB")) : 0;
-	T.lcd_ra = 0;
+	T.lcd_ra = 0; T.rom_loaded = 0; T.save = 0; T.img_mounted = 0; T.img_size = 0; T.sd_ack = 0; T.sd_buff_wr = 0;
 	auto tick = [&] { T.clk = 1; T.eval(); T.clk = 0; T.eval(); };
 	for(int i = 0; i < 10; ++i) tick();
-	T.rst = 0;
+	T.rst = 0; T.rom_loaded = 1;
+	// SAV=file: sound file (created with zeros if missing), written back at the end; SAVE=seconds: "Save sound"
+	std::vector<uint8_t> sav; const char* savfn = getenv("SAV"); const double saveAt = getenv("SAVE") ? atof(getenv("SAVE")) : 1e9;
+	if(savfn) { sav.assign(98816, 0); if(FILE* f = fopen(savfn, "rb")) { sav.resize(fread(sav.data(), 1, sav.size(), f)); fclose(f); } }
+	int sdst = 0, sdw = 0, sdi = 0, sdop = 0, sdWrites = 0;
 	const uint64_t maxCyc = uint64_t(secs * 72e6);
 	std::vector<int16_t> wav;
 	uint64_t insn = 0, frames = 0, romWait = 0;
@@ -53,6 +57,19 @@ int main(int argc, char** argv)
 	{
 		T.u_valid = 0; T.single = (cyc == 288000000) && getenv("SINGLE");
 		if(!midi.empty() && cyc >= nextMidi && cyc >= uint64_t(midi.front().first * 72e6)) { T.u_valid = 1; T.u_data = midi.front().second; midi.pop_front(); nextMidi = cyc + 23040; }
+		T.save = cyc == uint64_t(saveAt * 72e6);
+		T.img_mounted = savfn && cyc >= 2000 && cyc < 2100; T.img_size = sav.size();
+		// SD card, about 0.6 ms per block
+		T.sd_buff_wr = 0;
+		switch(sdst) {
+		case 0: if(T.sd_rd || T.sd_wr) { sdop = T.sd_wr; sdw = 30000; sdst = 1; } break;
+		case 1: if(!--sdw) { T.sd_ack = 1; T.sd_buff_addr = 0; sdi = 0; sdst = 2; sdw = 30; } break;
+		case 2: if(--sdw == 10 && !sdop) { T.sd_buff_dout = sav[T.sd_lba * 512 + sdi]; T.sd_buff_wr = 1; }
+			if(sdw == 5 && sdop) sav[T.sd_lba * 512 + sdi] = T.sd_buff_din;
+			if(sdw == 0) { sdw = 24; if(++sdi == 512) { T.sd_ack = 0; sdWrites += sdop; sdst = 0; } else T.sd_buff_addr = sdi; } break;
+		}
+		{ static const char* en[] = {"sound file loaded", "new sound file", "saved on the card", "wrong file", "no file", "card error", "multi mode", "not saved", "dump sent to the firmware"};
+		  for(int i = 0; i < 9; ++i) if(T.ev >> i & 1) printf("%.3f s EVENT %s (%d blocks written so far)\n", cyc / 72e6, en[i], sdWrites); }
 		// DDR3: a read of 8 bytes answers after DDRLAT clocks (one at a time)
 		static const int ddrLat = getenv("DDRLAT") ? atoi(getenv("DDRLAT")) : 16;
 		static int ddrCnt = -1; static uint32_t ddrA = 0;
@@ -115,6 +132,7 @@ int main(int argc, char** argv)
 		if(T.mo_valid && getenv("FWLOG")) printf("%.3f s MIDI out %02x\n", cyc / 72e6, T.mo_data);
 		tick();
 		if(T.DDRAM_RD && ddrCnt < 0) { ddrA = T.DDRAM_ADDR & 0x7fff; ddrCnt = ddrLat; ++romMiss; }
+		if(T.DDRAM_WE) { const uint32_t w = (T.DDRAM_ADDR & 0x7fff) * 8; for(int i = 0; i < 8; ++i) if(T.DDRAM_BE >> i & 1) rom[w + i] = T.DDRAM_DIN >> (8 * i); }
 		if(T.audio_strobe)
 		{
 			++frames;
@@ -130,6 +148,7 @@ int main(int argc, char** argv)
 		if(cyc % 7200000 == 0) { printf("%.2f s: %llu instructions, pc %06x, %llu audio frames, DSP %s\n", cyc / 72e6, (unsigned long long)insn, T.dbg_pc, (unsigned long long)frames,
 			R->top__DOT__core__DOT__hdi__DOT__dsp_rst ? "in reset" : "running"); fflush(stdout); }
 	}
+	if(savfn) { FILE* f = fopen(savfn, "wb"); fwrite(sav.data(), 1, sav.size(), f); fclose(f); printf("%d blocks written to %s\n", sdWrites, savfn); }
 	// WAV 16 bit stereo 40 kHz
 	FILE* f = fopen(argv[4], "wb");
 	auto w4 = [&](uint32_t x) { fwrite(&x, 4, 1, f); }; auto w2 = [&](uint16_t x) { fwrite(&x, 2, 1, f); };

@@ -70,9 +70,14 @@ the DSP56303 of the Virus core, with the 68331's timers, serial port and front p
 - Control by MIDI: notes, controllers (Microwave XT controller numbers), program change, bank select CC 32. `tools/mister/Microwave XT.nckk` is a
   Komplete Kontrol template with 13 pages of knobs. OSD: mode single / multi, next / previous program, next bank, the channel for program changes;
   gamepad and keyboard select programs as on the Virus core. OSD *Knobs*: direct, no jump, relative (as on the Virus core).
-- Screen: the 2 x 40 character LCD and the LEDs of the front panel. Not yet: front panel buttons and knobs, saving to flash, MIDI out not tested.
+- Saving: *Save sound* (OSD, gamepad *Select*, key S) stores the current single sound with all changes in the program it belongs to, **replacing** the sound there.
+  Sounds sent by an editor over MIDI (SysEx) are stored as in the original. Everything is kept in a sound file of 98816 bytes on the SD card
+  (`boot.rom` is never changed). Create an empty one with `head -c 98816 /dev/zero > boot.vhd`, copy it to `games/MicrowaveXT/` (loaded automatically), or name it
+  `something.sav` and choose it under *My sounds*. The core fills it with the factory sounds; an empty file brings these back. Do not pass the file on, it
+  contains Waldorf's sounds. The card is written only when something was stored. Multis cannot be saved from the OSD.
+- Screen: the 2 x 40 character LCD and the LEDs of the front panel, waveform, spectrum, messages about saving. Not yet: front panel buttons and knobs, MIDI out not tested.
 - Tests: `sim/run_mw_cpu.sh` (CPU against Musashi, instruction by instruction), `sim/run_mw_dsp.sh` (DSP against gearmulator, bit by bit),
-  `sim/run_mw_sys.sh` (whole core). Build: `PROJ=MicrowaveXT ./build.sh`. Details: [docs/MICROWAVE.md](docs/MICROWAVE.md).
+  `sim/run_mw_flash.sh` (flash and sound file), `sim/run_mw_sys.sh` (whole core). Build: `PROJ=MicrowaveXT ./build.sh`. Details: [docs/MICROWAVE.md](docs/MICROWAVE.md).
 
 ## Licence and credits
 GPL version 3, see [LICENSE](LICENSE). Written by Sven Killig with Claude (Anthropic). Without gearmulator by The Usual Suspects this core would not exist: it was the reference for all tests, and the instruction

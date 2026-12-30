@@ -21,6 +21,11 @@ module mw_knobs (
 	output logic [7:0]  tx_data,
 	// dump request (a message for the merger)
 	output logic        req,
+	// for mw_save: request a dump now, and the bytes of every requested dump
+	input  logic        dump_now,
+	output logic        cap_valid, cap_done,
+	output logic [8:0]  cap_i,
+	output logic [7:0]  cap_data,
 	input  logic        req_ack
 );
 	`include "mw_cc_tab.svh"
@@ -100,6 +105,7 @@ module mw_knobs (
 		direct_q <= mode == 2'd0;
 		if (direct_q && up) begin req_q <= 1'b1; dly <= 25'd0; end
 		if (mode == 2'd0) req_q <= 1'b0;
+		if (dump_now) req <= 1'b1;
 		if (req_ack) begin req <= 1'b0; want <= 1'b1; wto <= 27'd0; end
 		if (want) begin wto <= wto + 27'd1; if (wto == 27'd72_000_000) want <= 1'b0; end
 		if (want_clr) want <= 1'b0;
@@ -113,13 +119,14 @@ module mw_knobs (
 	logic [8:0]  bi;                           // byte index within the SysEx
 	logic        ours;                         // header matched: single dump of the edit buffer
 	always_ff @(posedge clk) begin
-		tx_valid <= 1'b0; dump_w <= 1'b0; want_clr <= 1'b0;
+		tx_valid <= 1'b0; dump_w <= 1'b0; want_clr <= 1'b0; cap_valid <= 1'b0; cap_done <= 1'b0;
 		if (tx_in_valid) begin
 			logic drop;
 			drop = 1'b0;
 			if (tx_in_data == 8'hf0) begin insx <= 1'b1; bi <= 9'd1; mine <= want; ours <= 1'b1; drop = want; end
 			else if (insx) begin
 				drop = mine;
+				if (mine) begin cap_valid <= 1'b1; cap_i <= bi; cap_data <= tx_in_data; cap_done <= tx_in_data == 8'hf7 && ours && bi == 9'd264; end
 				bi <= bi + 9'd1;
 				if (tx_in_data == 8'hf7) begin insx <= 1'b0; if (mine) want_clr <= 1'b1; end
 				else if (bi < 9'd7) begin

@@ -140,3 +140,18 @@ rtl/cpu32/cpu32.sv + cpu32_exec.svh, own core. `sim/run_mw_cpu.sh [instructions]
   (parameter FS40K selects the frequency columns for 40 kHz, table from tools/gen/gen_scope.py). `sim/run_video.sh` now also plays 1 kHz / 4 kHz and
   checks the columns; the Virus picture is identical to before. 34.5 K ALMs (82 %), 515 M10K (93 %), timing met with seeds 1-3 (seed 1: setup
   slack 0.29 ns). Not tried on hardware yet.
+
+### 6. Saving sounds
+- What the firmware does (tools/xtload/xtflash.cpp, gearmulator with the access hook): the sounds are in a file system in the last three 32 KB sectors,
+  $128000-$13ffff. A single dump for a bank place (`F0 3E 0E 00 10 <bank> <prog> ...`) programs about 96 words; after about 50 of them all three sectors are
+  erased and rewritten. No flash access at boot, for program changes or controllers. The routines run from RAM ($200-$2c4, original at $100540): commands as words
+  AAAA -> $10AAAA, 5555 -> $105554, A0A0 / 8080 / 3030, then polling of bits 15 and 7. A place must be blank (FFFF) before it is programmed.
+- rtl/mw/mw_flash.sv carries the commands out in DDR3 (memory port of mw_rom, which drops the cache line and the instruction buffer); the CPU waits, at most
+  0.23 ms for a sector. Outside the file system changes work but are not kept. Sound file: 193 blocks, block 0 = "MWXT FLASH 1", the rest the 96 KB;
+  loaded with the synthesizer in reset, header of a new file written last, changed blocks written a second after the last change and read back.
+- rtl/mw/mw_save.sv: "Save sound" = request the edit buffer, send it back as a dump for its place. The place is read from the LCD text
+  "[Dumping Sound A005]" (counted from 0), as the core does not know the program after the start. Given up if a program change gets in between.
+- Tests: `sim/run_mw_flash.sh` (model, random commands, SD errors, wrong files; 4 seeds). Whole core with the firmware: `SAV=file SAVE=3.0 sim/run_mw_sys.sh 4.9 x.wav
+  "1.8:f0,3e,0e,00,17,00,f7 2.3:c0,05 2.7:b0,32,63"`: sound A006 with cutoff 99 is saved (1 block), gearmulator reads it from the file (xtflash with image_in).
+- Restart in the core with the saved file: A006 "NotchSyncArp WMF" dumps cutoff 99, nothing written. 35.5 K ALMs (85 %), 517 M10K (93 %), timing met with
+  seeds 1-3 (seed 1: setup slack 0.31 ns). Not tried on hardware yet.

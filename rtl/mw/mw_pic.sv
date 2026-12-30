@@ -19,7 +19,8 @@ module mw_pic (
 	input  logic [6:0]  lcd_ra,
 	output logic [7:0]  lcd_rd,
 	output logic [31:0] leds,
-	output logic        lcd_changed
+	output logic        lcd_changed,
+	output logic [55:0] lcd_loc           // characters 0, 1 and 15-19: "[D" and "A005]" of "[Dumping Sound A005]"
 );
 	logic [7:0]  lcd [80];
 	initial for (int i = 0; i < 80; i++) lcd[i] = 8'h20;
@@ -74,6 +75,11 @@ module mw_pic (
 				if (cw && ch != 8'd0) begin
 					if (lcd[pos] != ch) lcd_changed <= 1'b1;
 					lcd[pos] <= ch;
+					case (pos)
+						7'd0: lcd_loc[55:48] <= ch; 7'd1: lcd_loc[47:40] <= ch; 7'd15: lcd_loc[39:32] <= ch; 7'd16: lcd_loc[31:24] <= ch;
+						7'd17: lcd_loc[23:16] <= ch; 7'd18: lcd_loc[15:8] <= ch; 7'd19: lcd_loc[7:0] <= ch;
+						default: ;
+					endcase
 					pos <= pos == 7'd79 ? 7'd0 : pos + 7'd1;
 				end
 			end

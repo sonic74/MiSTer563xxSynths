@@ -1,5 +1,5 @@
 // Screen of the Microwave core, 640x480 at about 60 Hz (progressive or interlaced, see vid_timing.sv): the 2 x 40 character LCD of the front panel (5x8 dots, HD44780 font),
-// the LEDs below it, oscilloscope and spectrum. Background red: wrong firmware file, dark yellow: no firmware.
+// the LEDs below it, oscilloscope and spectrum, a message line (saving). Background red: wrong firmware file, dark yellow: no firmware.
 module mw_video (
 	input  logic        clk,                      // 72 MHz
 	input  logic        il,                       // interlaced 15 kHz
@@ -10,6 +10,7 @@ module mw_video (
 	input  logic [7:0]  lcd_rd,
 	input  logic [31:0] leds,
 	input  logic        rom_bad, rom_loaded,
+	input  logic [3:0]  msg,                      // 0 = none, else see msg_text
 	input  logic        strobe,                   // audio, 40 kHz
 	input  logic [15:0] l, r_in
 );
@@ -32,19 +33,37 @@ module mw_video (
 		else cx <= cx + 4'd1;
 		if (h == 10'd0) begin                                          // from v: lines come in steps of 2 in interlace mode
 			logic [9:0] dy; logic [4:0] y; logic [9:0] m;
-			dy = v - Y0;
+			msgl <= v >= MY;
+			dy = v - (v >= MY ? MY : Y0);
 			y = 5'(dy >= 10'd27 ? dy - 10'd27 : dy);
 			m = {5'd0, y} * 10'd11;                                    // y / 3 for y < 27
 			line <= dy >= 10'd27; ry <= y; dotrow <= 3'(m[9:5]);
 		end
 	end
+	// message line below the spectrum: 40 characters in the grid of the LCD, y 453..476
+	localparam MY = 10'd453;
+	logic msgl; logic [319:0] mt; logic [7:0] mch;
+	always_comb case (msg)
+		4'd1: mt = "      sound saved on the SD card        ";
+		4'd2: mt = "no sound file: lost when the core ends! ";
+		4'd3: mt = " SD card error, sounds are NOT saved!   ";
+		4'd4: mt = " wrong sound file, it is not used       ";
+		4'd5: mt = "         sound file loaded              ";
+		4'd6: mt = "      new sound file prepared           ";
+		4'd7: mt = "sounds are saved in single mode only    ";
+		4'd8: mt = " not saved, please try again            ";
+		4'd9: mt = "        saving the sound ...            ";
+		default: mt = {40{8'h20}};
+	endcase
+	assign mch = 8'(mt >> {6'd39 - col, 3'd0});
+	wire in_msg = msg != 4'd0 && h >= X0 && h < X0 + 10'd480 && v >= MY && v < MY + 10'd24;
 	assign lcd_ra = {line ? 7'd40 : 7'd0} + {1'b0, col};
 	// pipeline: character (this clock), font row (next), pixel
 	logic [2:0] dr1; logic [3:0] cx1, cx2; logic in1, in2, vis1, vis2;
 	logic [4:0] fq;
 	always_ff @(posedge clk) if (ce_pix) begin
-		dr1 <= dotrow; cx1 <= cx; in1 <= in_lcd; vis1 <= ry < 5'd24;
-		fq <= font[{lcd_rd[6:0], dr1}]; cx2 <= cx1; in2 <= in1; vis2 <= vis1;
+		dr1 <= dotrow; cx1 <= cx; in1 <= in_lcd || in_msg; vis1 <= ry < 5'd24;
+		fq <= font[{msgl ? mch[6:0] : lcd_rd[6:0], dr1}]; cx2 <= cx1; in2 <= in1; vis2 <= vis1;
 	end
 	// note: fq is looked up with the character of the previous clock (two pixel delay, the grid is shifted by two pixels)
 	wire dot = in2 && vis2 && cx2 < 4'd10 && fq[4 - cx2[3:1]];
@@ -64,6 +83,7 @@ module mw_video (
 		if (lcd_bg) {r, g, b} <= dot ? 24'h102010 : 24'h80c040;
 		if (in_led) {r, g, b} <= leds[ledn] ? 24'hff3020 : 24'h301010;
 		if (scope_on) {r, g, b} <= scope_rgb;
+		if (in_msg && dot) {r, g, b} <= 24'hd0d8f0;
 		if (!de_c) {r, g, b} <= 24'd0;
 	end
 endmodule

@@ -1,5 +1,5 @@
 # Microwave II tools, built inside gearmulator (patches/gearmulator.patch adds this directory)
-foreach(t xtload xtmulti xt68k xtdsp xtprog)
+foreach(t xtload xtmulti xt68k xtdsp xtprog xtflash)
 	add_executable(${t} ${CMAKE_CURRENT_LIST_DIR}/${t}.cpp)
 	target_link_libraries(${t} PUBLIC xtLib)
 endforeach()

@@ -19,6 +19,10 @@ module mw_core #(
 	input  logic        rom_hit, rom_hit2,
 	input  logic [31:0] rom_fdata,
 	output logic        rom_take, rom_take2,
+	// writes into the flash, held until ack (mw_flash)
+	output logic        flw_req, flw_word,
+	output logic [15:0] flw_data,
+	input  logic        flw_ack,
 
 	// MIDI
 	input  logic        midi_rx_valid,
@@ -34,6 +38,7 @@ module mw_core #(
 	output logic [7:0]  lcd_rd,
 	output logic [31:0] leds,
 	output logic        lcd_changed,
+	output logic [55:0] lcd_loc,
 
 	// audio: ESSI0 frame {slot1 TX1, slot1 TX0, slot0 TX1, slot0 TX0}
 	output logic [95:0] audio4,
@@ -117,7 +122,7 @@ module mw_core #(
 	always_comb begin
 		cyc_rd = 16'd0; cyc_done = 1'b0;
 		if (is_ram) begin cyc_done = wait_ram || bus_we; cyc_rd = hi_q ? (cword ? {xh_q, xl_q} : {8'd0, ca[0] ? xl_q : xh_q}) : (cword ? {rh_q, rl_q} : {8'd0, ca[0] ? rl_q : rh_q}); end
-		else if (is_rom) begin cyc_done = bus_we || rom_ack; cyc_rd = cword ? rom_data[31:16] : {8'd0, ca[0] ? rom_data[23:16] : rom_data[31:24]}; end
+		else if (is_rom) begin cyc_done = bus_we ? flw_ack : rom_ack; cyc_rd = cword ? rom_data[31:16] : {8'd0, ca[0] ? rom_data[23:16] : rom_data[31:24]}; end
 		else if (is_hdi) begin cyc_done = 1'b1; cyc_rd = hdi_rd; end
 		else if (is_per) begin cyc_done = 1'b1; cyc_rd = per_rd; end
 		else cyc_done = 1'b1;                                             // unmapped: 0, HI08 B/C included
@@ -129,6 +134,9 @@ module mw_core #(
 	assign rom_take = fast;
 	assign rom_take2 = is_long;
 	assign rom_prog = bus_prog;
+	assign flw_req = act && is_rom && bus_we;
+	assign flw_word = cword;
+	assign flw_data = cwd;
 	assign rom_req = act && is_rom && !bus_we && !fast;
 	assign rom_addr = ca[17:1];
 
@@ -167,7 +175,7 @@ module mw_core #(
 		.spi_tx, .spi_idx, .spi_data, .spi_rx_we, .spi_rx_idx, .spi_rx_data, .dsp_reset
 	);
 	mw_pic pic (.clk, .rst, .spi_tx, .spi_idx, .spi_data, .spi_rx_we, .spi_rx_idx, .spi_rx_data,
-		.buttons, .enc, .enc_taken, .lcd_ra, .lcd_rd, .leds, .lcd_changed);
+		.buttons, .enc, .enc_taken, .lcd_ra, .lcd_rd, .leds, .lcd_changed, .lcd_loc);
 
 	logic        dsp_rst, dsp_h_we, host_rx_wr, host_rx_full, host_tx_rd, host_tx_empty;
 	logic [23:0] dsp_pc, dsp_h_addr, dsp_h_wdata, host_tx_data;
