@@ -3,8 +3,9 @@
 Synthesizers built around the Motorola DSP56303 as cores for the [MiSTer](https://github.com/MiSTer-devel) FPGA platform (DE10-Nano). The original firmware runs
 unmodified on an FPGA implementation of the DSP, which was compared with the emulator [gearmulator](https://github.com/dsp56300/gearmulator) instruction by instruction.
 
-| | [Access Virus A](#access-virus-a) (1997) | [Waldorf Microwave II / XT](#waldorf-microwave-ii--xt) (1998) |
+| | [Access Virus A](#access-virus-a) | [Waldorf Microwave II / XT](#waldorf-microwave-ii--xt) |
 |---|---|---|
+| Year | 1997 | 1998 |
 | Core | `VirusA` | `MicrowaveXT` |
 | Firmware | OS 2.80 | OS 2.33 |
 | Voices | 12 | 10 |
