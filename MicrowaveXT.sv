@@ -177,16 +177,28 @@ always @(posedge clk_sys) begin
 	if (ktg != ps2_key[10] && ps2_key[7:0] == 8'h23) kd <= ps2_key[9];
 	if (core_rst) kd <= 1'b0;
 end
+// front panel on the keyboard: Shift, U, F1-F6, dials 1-5 / Q W E R T
+reg         pn_off;
+wire [39:0] lcd_title;
+wire  [6:0] pn_btn;
+wire  [7:0] pn_enc [4];
+wire        pn_prog, pn_turn_valid;
+wire  [7:0] pn_turn;
+always @(posedge clk_sys) pn_off <= core_rst | demo_on | OSD_STATUS;
+mw_panel #(.CLK_HZ(72_000_000)) mw_panel (
+	.clk(clk_sys), .off(pn_off), .ps2_key(ps2_key), .buttons(pn_btn), .enc(pn_enc), .enc_taken(enc_taken[3:0]),
+	.step_valid(step_valid), .step(step), .multi_mode(status[3]), .title(lcd_title), .prog_valid(pn_prog), .turn_valid(pn_turn_valid), .turn(pn_turn)
+);
 wire user_bank = bank_btn | (status[4] & ~trg[4]);
 mw_demo #(.CLK_HZ(72_000_000)) mw_demo (
 	.clk(clk_sys), .rst(core_rst), .ready(boot_t == 29'h1fffffff), .toggle((status[12] & ~trg12) | (kd & ~kd_q)), .other(step_valid | user_bank | mode_send),
-	.multi_mode(status[3]), .turn_valid(step_valid & status[3]), .turn(step), .lcd(lcd_demo), .on(demo_on), .buttons(demo_btn), .dial(demo_dial), .dial_taken(enc_taken[4]),
+	.multi_mode(status[3]), .turn_valid(pn_turn_valid), .turn(pn_turn), .lcd(lcd_demo), .on(demo_on), .buttons(demo_btn), .dial(demo_dial), .dial_taken(enc_taken[4]),
 	.single(demo_single), .multi(demo_multi), .prog(demo_prog)
 );
 mw_midi #(.CLK_HZ(72_000_000)) mw_midi (
 	.clk(clk_sys), .rst(core_rst), .in_valid(u_valid), .in_data(u_data), .fw_valid(rx_valid), .fw_data(rx_data),
 	.fw_tx_valid(tx_valid), .fw_tx_data(tx_data), .out_valid(mo_valid), .out_data(mo_data),
-	.step_valid((step_valid & ~status[3]) | demo_prog), .step(step_valid ? step : 8'd0), .bank_next(user_bank & ~status[3]), .single((mode_send & ~status[3]) | demo_single), .multi((mode_send & status[3]) | demo_multi),
+	.step_valid(pn_prog | demo_prog), .step(pn_prog ? step : 8'd0), .bank_next(user_bank & ~status[3]), .single((mode_send & ~status[3]) | demo_single), .multi((mode_send & status[3]) | demo_multi),
 	.channel(status[8:5]), .knob_mode(status[10:9]),
 	.save(save_req), .multi_mode(status[3] | demo_on), .lcd_loc, .ev_multi, .ev_fail, .ev_sent
 );
@@ -198,14 +210,14 @@ wire [31:0] leds;
 wire [95:0] audio4;
 wire        audio_strobe;
 wire  [7:0] enc [8];
-assign enc = '{8'd0, 8'd0, 8'd0, 8'd0, demo_dial, 8'd0, 8'd0, 8'd0};
+assign enc = '{pn_enc[0], pn_enc[1], pn_enc[2], pn_enc[3], demo_dial, 8'd0, 8'd0, 8'd0};
 mw_core #(.CLK_HZ(72_000_000)) mw_core (
 	.clk(clk_sys), .rst(core_rst),
 	.rom_req, .rom_addr, .rom_ack, .rom_data,
 	.rom_two, .rom_prog, .rom_faddr, .rom_hit, .rom_hit2, .rom_fdata, .rom_take, .rom_take2,
 	.flw_req, .flw_word, .flw_data, .flw_ack, .lcd_loc,
 	.midi_rx_valid(rx_valid), .midi_rx_data(rx_data), .midi_tx_valid(tx_valid), .midi_tx_data(tx_data),
-	.buttons(demo_btn), .enc(enc), .enc_taken(enc_taken), .lcd_demo, .lcd_ra, .lcd_rd, .leds, .lcd_changed(),
+	.buttons(demo_btn | pn_btn), .enc(enc), .enc_taken(enc_taken), .lcd_title, .lcd_demo, .lcd_ra, .lcd_rd, .leds, .lcd_changed(),
 	.audio4, .audio_strobe,
 	.dbg_insn(), .dbg_pc(), .dbg_bad(), .dbg_dsp_unimpl()
 );

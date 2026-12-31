@@ -146,7 +146,7 @@ Single sounds and multis, 10 voices, no voice expansion.
 - Stereo output (the synthesizer's main output) at the usual MiSTer audio outputs. Notes, controllers, pitch bend, program change; bank select is CC 32 (0 = A, 1 = B).
 - Controllers are those of the Microwave XT, e.g. 50 cutoff, 56 resonance, 57 volume. `tools/Native Instruments/Microwave XT.nckk` is a Komplete Kontrol template with 13 pages of knobs.
 - OSD *Program change channel*: the MIDI channel on which keys, gamepad and OSD select programs in single mode; it should be the one the synthesizer receives on.
-- Display: the original's LCD with 2 x 40 characters, written by the firmware itself, and the LEDs of the front panel. Below: waveform (left cyan, right orange), spectrum, and messages about saving.
+- Display: the original's LCD with 2 x 40 characters, written by the firmware itself, left of it the green MIDI LED, below it the other LEDs of the front panel and the output level. Then waveform (left cyan, right orange), spectrum, and messages about saving.
 - Red background: wrong firmware. Dark yellow: no firmware, or the second file is missing.
 
 **User LED** of the MiSTer:
@@ -161,6 +161,29 @@ Single sounds and multis, 10 voices, no voice expansion.
 - If it stays on, the sounds cannot be saved: no sound file is chosen, the file is the wrong one or write protected, or the card has an error. A message on the screen says which when it happens.
   To rescue the sounds, choose a **new, empty** sound file (see below): it takes them over. An existing file replaces them with its own.
 - Changes you have not stored yet, such as a turned knob, do not light it.
+
+### Front panel
+The buttons and dials of the original on the computer keyboard. The letters are those of a US keyboard; T, U and the others in use are in the same place on a German one.
+
+| Key | Button | With Shift held |
+|---|---|---|
+| Shift | Play: play page, quick edit | |
+| F1 | oscillators, wavetables, mixer | Store |
+| F2 | filters, volume, effect, panning, glide | Recall |
+| F3 | envelopes, LFOs, modulation | Compare |
+| F4 | multi (in multi mode) | Undo |
+| F5 or U | Utility: global settings | menu: dumps, Randomize, Init Sound |
+| F6 | Power: stops a running dump (do not hold it, the display is garbled meanwhile) | demo mode on / off: the original's demo sounds, chosen with the arrow keys |
+
+| Dial | below the display 1 | 2 | 3 | 4 | big dial |
+|---|---|---|---|---|---|
+| up | 1 | 2 | 3 | 4 | 5 |
+| down | Q | W | E | R | T |
+
+- Press a button again for its next page. The four dials change the values above them; held keys repeat.
+- **Randomizer:** Shift + U, turn the big dial to *Randomize* (nine steps up, key 5), then Shift + U again. The result is a changed sound that is not stored yet; run it again for another one, or keep it with *Save sound* (key S), which **replaces** the sound of this program. In this menu, and when the display asks for the place to store a sound, the arrow keys turn the big dial, too.
+- *Mode* on the play page switches between sound and multi like the original; the core does not notice this, so better use *Mode* in the OSD.
+- The front panel is off while the demo song plays.
 
 ### Multi mode
 OSD *Mode: Multi* switches the firmware to multi mode, where each instrument of a multi has its own sound and MIDI channel. All share the 10 voices.

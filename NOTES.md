@@ -167,19 +167,20 @@ sim/run_video.sh: frame rebuilt from the sync signals equals the progressive one
 
 ## Hardware tests
 2026-12-31: `VirusA_multi_seed1` and `MicrowaveXT_port_seed2` start on the MiSTer, key D starts the demo songs, display, waveform and spectrum are right
-(pictures in the README). Still not tried on hardware: user port, SysEx reception, multi editing and saving.
+(pictures in the README). Both cores load their firmware files (.mid, .bin) by themselves after they were chosen once, and saving works on the Microwave (user).
+Still not tried on hardware: user port, SysEx reception, multi editing and saving on the Virus.
 
 ## Virus firmware as .mid files
 (rtl/mid_rom.sv, file_store.sv): OSD entries "FC0" (boot.rom or .mid) and "FC1" (.mid). MiSTer remembers the chosen files and loads them at every start; with a file chosen
 under FC0 it does not load boot.rom by itself. The core recognises a .mid file by its first byte and the half by the sector numbers in it, checks every packet's checksum and the number of packets,
-and builds the ROM image (virus_host.sv) when both halves are there (0.05 s). Test: `sim/run_mid.sh 1.mid 2.mid`, makes releases/boot.rom for the other tests if it is missing; complete core: `MID1=.. MID2=.. sim/files/tb send`. Not tried on hardware yet.
+and builds the ROM image (virus_host.sv) when both halves are there (0.05 s). Test: `sim/run_mid.sh 1.mid 2.mid`, makes releases/boot.rom for the other tests if it is missing; complete core: `MID1=.. MID2=.. sim/files/tb send`.
 
 ## Microwave II / XT core
 ### Overview
 - Own CPU32 core (rtl/cpu32, identical with Musashi for 60 M instructions: sim/run_mw_cpu.sh), DSP with DMA and host commands (bit-identical replay:
   sim/run_mw_dsp.sh), 68331 peripherals, front panel, HI08 with bootstrap (rtl/mw), whole core: sim/run_mw_sys.sh, MiSTer: PROJ=MicrowaveXT ./build.sh.
 - Firmware: the two flash halves (.bin, 128 KB), chosen in the OSD (FC0, FC1); mw_rom.sv recognises them by the first byte (C0 lower, DE upper) and interleaves them. Both in one file (boot.rom,
-  C0 DE) works, too. A half loaded later starts a new pair, because the firmware changes the flash image while it runs. Test: sim/run_mw_rom.sh. The halves are not tried on hardware yet.
+  C0 DE) works, too. A half loaded later starts a new pair, because the firmware changes the flash image while it runs. Test: sim/run_mw_rom.sh.
 - Pitfalls: pkill -f matches the own shell; Quartus 17 does not take localparam in a parameter port list; a .qsf without a newline at the end swallows
   an appended line.
 
@@ -364,3 +365,10 @@ rtl/cpu32/cpu32.sv + cpu32_exec.svh, own core. `sim/run_mw_cpu.sh [instructions]
   Multi recall (`41`) does nothing. So the program keys turn the big dial (encoder 4) in multi mode instead, in rtl/mw/mw_demo.sv: relative to the multi on the display, no setting changed.
   In gearmulator the number followed exactly for steps of 1 and 10, 0.06 to 0.5 s apart (no acceleration there). Steps wait until the dial was read, so none gets lost.
 - Whole core with the firmware: `MULTI=1.8 STEPS="2.5:1 2.9:1 3.05:1 3.5:10 3.9:-1 4.3:-10" sim/run_mw_sys.sh 4.8`: 002 003 005 015 014 004; single mode as before. Not tried on hardware yet.
+
+### Front panel on the keyboard
+- rtl/mw/mw_panel.sv: Shift = button 0 (Play/Shift), F1-F6 = 1-6, U = 5, dials 0-3 and the big dial (4, through mw_demo). LED 0 = MIDI (green on the original), found with tools/xtload/xtpanel.cpp,
+  which operates the panel in gearmulator and prints display and LEDs.
+- Menu of Shift + Utility: dump sound, all sounds, all multis, waves, global, everything, controller data, system, Reorganize Memory, Randomize, Init Sound. The big dial scrolls, Shift + Utility confirms.
+  A program change closes it, therefore the program keys turn the dial there (recognised by the first characters of the display).
+- Tests: sim/run_mw_panel.sh, whole core: KEYS (PS/2 codes) for sim/run_mw_sys.sh.

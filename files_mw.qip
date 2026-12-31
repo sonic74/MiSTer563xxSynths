@@ -18,6 +18,7 @@ set_global_assignment -name SYSTEMVERILOG_FILE rtl/mw/mw_rom.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/mw/mw_flash.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/mw/mw_save.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/mw/mw_demo.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/mw/mw_panel.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/mw/mw_uart_tx.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/mw/mw_video.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/uart_rx.sv

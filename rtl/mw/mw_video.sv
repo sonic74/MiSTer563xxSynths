@@ -1,5 +1,5 @@
 // Screen of the Microwave core, 640x480 at about 60 Hz (progressive or interlaced, see vid_timing.sv): the 2 x 40 character LCD of the front panel (5x8 dots, HD44780 font),
-// the LEDs below it, oscilloscope and spectrum, a message line (saving). Background red: wrong firmware file, dark yellow: no firmware.
+// the MIDI LED left of it, the other LEDs and a level meter below, oscilloscope and spectrum, a message line (saving). Background red: wrong firmware file, dark yellow: no firmware.
 module mw_video (
 	input  logic        clk,                      // 72 MHz
 	input  logic        il,                       // interlaced 15 kHz
@@ -73,20 +73,36 @@ module mw_video (
 	// note: fq is looked up with the character of the previous clock (two pixel delay, the grid is shifted by two pixels)
 	wire dot = in2 && vis2 && cx2 < 4'd10 && fq[4 - cx2[3:1]];
 
-	// LEDs: 32 squares of 10 pixels every 15 pixels from x 80, y 93
+	// LEDs of the front panel: MIDI (0, green) left of the LCD, 1-12 as squares of 10 pixels every 15 pixels from x 80, y 93
 	logic [4:0] ledn; logic [3:0] lx15;
 	always_ff @(posedge clk) if (ce_pix) begin
-		if (h == X0 - 10'd1) begin ledn <= 5'd0; lx15 <= 4'd0; end
+		if (h == X0 - 10'd1) begin ledn <= 5'd1; lx15 <= 4'd0; end
 		else if (lx15 == 4'd14) begin lx15 <= 4'd0; ledn <= ledn + 5'd1; end
 		else lx15 <= lx15 + 4'd1;
 	end
-	wire in_led = v >= 10'd93 && v < 10'd103 && h >= X0 && h < X0 + 10'd480 && lx15 < 4'd10;
+	wire in_led  = v >= 10'd93 && v < 10'd103 && h >= X0 && h < X0 + 10'd180 && lx15 < 4'd10;
+	wire in_midi = v >= 10'd46 && v < 10'd60 && h >= 10'd44 && h < 10'd58;
+
+	// level meter right of the LEDs: peaks, falling once per frame, 256 pixels
+	logic [15:0] pl, pr;
+	wire  [15:0] al = l[15] ? ~l : l, ar = r_in[15] ? ~r_in : r_in;
+	always_ff @(posedge clk) begin
+		if (frame_end) begin pl <= pl - (pl >> 4) - (pl != 0); pr <= pr - (pr >> 4) - (pr != 0); end
+		if (strobe) begin if (al > pl) pl <= al; if (ar > pr) pr <= ar; end
+	end
+	initial begin pl = 16'd0; pr = 16'd0; end
+	localparam MX = 10'd304;
+	wire in_ml = v >= 10'd91 && v < 10'd97, in_mr = v >= 10'd99 && v < 10'd105;
+	wire in_m  = (in_ml || in_mr) && h >= MX && h < MX + 10'd256;
+	wire m_on  = h < MX + {2'd0, in_ml ? pl[14:7] : pr[14:7]};
 
 	always_ff @(posedge clk) if (ce_pix) begin
 		hs <= hs_c; vs <= vs_c; de <= de_c;
 		{r, g, b} <= !rom_loaded ? (rom_bad ? 24'h600000 : 24'h303000) : 24'h101018;
 		if (lcd_bg) {r, g, b} <= dot ? 24'h102010 : 24'h80c040;
 		if (in_led) {r, g, b} <= leds[ledn] ? 24'hff3020 : 24'h301010;
+		if (in_midi) {r, g, b} <= leds[0] ? 24'h30f040 : 24'h103010;
+		if (in_m) {r, g, b} <= !m_on ? 24'h202028 : h >= MX + 10'd225 ? 24'hff4000 : 24'h20c040;
 		if (scope_on) {r, g, b} <= scope_rgb;
 		if (in_msg && dot) {r, g, b} <= 24'hd0d8f0;
 		if (!de_c) {r, g, b} <= 24'd0;

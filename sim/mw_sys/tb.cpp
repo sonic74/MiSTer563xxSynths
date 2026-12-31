@@ -62,6 +62,9 @@ int main(int argc, char** argv)
 		static std::vector<std::pair<uint64_t, int>> steps = [] { std::vector<std::pair<uint64_t, int>> r; if(const char* d = getenv("STEPS")) { double x; int s, c; while(sscanf(d, " %lf:%d%n", &x, &s, &c) == 2) { r.push_back({uint64_t(x * 72e6), s}); d += c; } } return r; }();
 		T.step_valid = 0; for(auto& x : steps) if(cyc == x.first) { T.step_valid = 1; T.step = uint8_t(x.second); printf("%.3f s STEP %d\n", cyc / 72e6, x.second); }
 		T.save = cyc == uint64_t(saveAt * 72e6);
+		// KEYS="seconds:code:milliseconds ..." (code hexadecimal, PS/2): keys of the front panel
+		static std::vector<std::pair<uint64_t, int>> keys = [] { std::vector<std::pair<uint64_t, int>> r; if(const char* d = getenv("KEYS")) { double x; int s, m, c; while(sscanf(d, " %lf:%x:%d%n", &x, &s, &m, &c) == 3) { r.push_back({uint64_t(x * 72e6), s | 512}); r.push_back({uint64_t((x + m / 1000.) * 72e6), s}); d += c; } } return r; }();
+		for(auto& x : keys) if(cyc == x.first) { T.ps2_key = ((T.ps2_key & 1024) ^ 1024) | x.second; printf("%.3f s KEY %02x %s\n", cyc / 72e6, x.second & 255, x.second & 512 ? "down" : "up"); }
 		// DEMO="seconds seconds ...": demo song on / off
 		static std::vector<uint64_t> demoAt = [] { std::vector<uint64_t> r; if(const char* d = getenv("DEMO")) for(char* e; ; d = e) { const double x = strtod(d, &e); if(e == d) break; r.push_back(uint64_t(x * 72e6)); } return r; }();
 		T.demo = 0; for(auto x : demoAt) T.demo |= cyc == x;

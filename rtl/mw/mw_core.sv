@@ -39,6 +39,7 @@ module mw_core #(
 	output logic [31:0] leds,
 	output logic        lcd_changed,
 	output logic [55:0] lcd_loc,
+	output logic [39:0] lcd_title,
 	output logic [31:0] lcd_demo,
 
 	// audio: ESSI0 frame {slot1 TX1, slot1 TX0, slot0 TX1, slot0 TX0}
@@ -176,7 +177,7 @@ module mw_core #(
 		.spi_tx, .spi_idx, .spi_data, .spi_rx_we, .spi_rx_idx, .spi_rx_data, .dsp_reset
 	);
 	mw_pic pic (.clk, .rst, .spi_tx, .spi_idx, .spi_data, .spi_rx_we, .spi_rx_idx, .spi_rx_data,
-		.buttons, .enc, .enc_taken, .lcd_ra, .lcd_rd, .leds, .lcd_changed, .lcd_loc, .lcd_demo);
+		.buttons, .enc, .enc_taken, .lcd_ra, .lcd_rd, .leds, .lcd_changed, .lcd_loc, .lcd_title, .lcd_demo);
 
 	logic        dsp_rst, dsp_h_we, host_rx_wr, host_rx_full, host_tx_rd, host_tx_empty;
 	logic [23:0] dsp_pc, dsp_h_addr, dsp_h_wdata, host_tx_data;

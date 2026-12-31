@@ -21,6 +21,7 @@ module mw_pic (
 	output logic [31:0] leds,
 	output logic        lcd_changed,
 	output logic [55:0] lcd_loc,          // characters 0, 1 and 15-19: "[D" and "A005]" of "[Dumping Sound A005]"
+	output logic [39:0] lcd_title,         // characters 0-4
 	output logic [31:0] lcd_demo           // characters 2, 14-16: "D" and "002" of "  Demo Multi  002"
 );
 	logic [7:0]  lcd [80];
@@ -85,6 +86,7 @@ module mw_pic (
 						7'd2: lcd_demo[31:24] <= ch; 7'd14: lcd_demo[23:16] <= ch; 7'd15: lcd_demo[15:8] <= ch; 7'd16: lcd_demo[7:0] <= ch;
 						default: ;
 					endcase
+					if (pos < 7'd5) lcd_title[8 * (3'd4 - pos[2:0]) +: 8] <= ch;
 					pos <= pos == 7'd79 ? 7'd0 : pos + 7'd1;
 				end
 			end

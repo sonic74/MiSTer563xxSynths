@@ -9,7 +9,7 @@ module top (
 	input  logic        u_valid, input logic [7:0] u_data,          // MIDI bytes from the "UART"
 	output logic        mo_valid, output logic [7:0] mo_data,       // MIDI out
 	output logic        fw_valid, output logic [7:0] fw_data,       // what the firmware gets
-	input  logic        multi_mode, single, multi, step_valid, input logic [7:0] step, input logic [1:0] knob_mode,
+	input  logic        multi_mode, single, multi, step_valid, input logic [7:0] step, input logic [1:0] knob_mode, input logic [10:0] ps2_key,
 	input  logic [6:0]  lcd_ra, output logic [7:0] lcd_rd, output logic lcd_changed,
 	output logic [95:0] audio4, output logic audio_strobe,
 	output logic        dbg_insn, output logic [31:0] dbg_pc, output logic dbg_bad, output logic dbg_dsp_unimpl
@@ -28,11 +28,13 @@ module top (
 		.ev_loaded(ev[0]), .ev_new(ev[1]), .ev_saved(ev[2]), .ev_bad(ev[3]), .ev_nofile(ev[4]), .ev_error(ev[5]), .pending);
 	logic [7:0] enc [8];
 	logic [31:0] lcd_demo; logic [6:0] btn; logic [7:0] dial, enc_taken; logic d_single, d_multi, d_prog;
-	assign enc = '{8'd0, 8'd0, 8'd0, 8'd0, dial, 8'd0, 8'd0, 8'd0};
-	mw_demo dem (.clk, .rst(srst), .ready(1'b1), .toggle(demo), .other(step_valid), .multi_mode, .turn_valid(step_valid & multi_mode), .turn(step), .lcd(lcd_demo), .on(demo_on), .buttons(btn), .dial, .dial_taken(enc_taken[4]), .single(d_single), .multi(d_multi), .prog(d_prog));
+	logic [39:0] title; logic [6:0] pb; logic [7:0] pe [4]; logic pp, tv; logic [7:0] tn;
+	mw_panel panel (.clk, .off(srst | demo_on), .ps2_key, .buttons(pb), .enc(pe), .enc_taken(enc_taken[3:0]), .step_valid, .step, .multi_mode, .title, .prog_valid(pp), .turn_valid(tv), .turn(tn));
+	assign enc = '{pe[0], pe[1], pe[2], pe[3], dial, 8'd0, 8'd0, 8'd0};
+	mw_demo dem (.clk, .rst(srst), .ready(1'b1), .toggle(demo), .other(step_valid), .multi_mode, .turn_valid(tv), .turn(tn), .lcd(lcd_demo), .on(demo_on), .buttons(btn), .dial, .dial_taken(enc_taken[4]), .single(d_single), .multi(d_multi), .prog(d_prog));
 	mw_midi midi (.clk, .rst(srst), .save, .multi_mode, .lcd_loc, .ev_multi(ev[6]), .ev_fail(ev[7]), .ev_sent(ev[8]), .in_valid(u_valid), .in_data(u_data), .fw_valid, .fw_data, .fw_tx_valid(tx_valid), .fw_tx_data(tx_data),
-		.out_valid(mo_valid), .out_data(mo_data), .step_valid((step_valid & ~multi_mode) | d_prog), .step(step_valid ? step : 8'd0), .bank_next(1'b0), .single(single | d_single), .multi(multi | d_multi), .channel(4'd0), .knob_mode);
+		.out_valid(mo_valid), .out_data(mo_data), .step_valid(pp | d_prog), .step(pp ? step : 8'd0), .bank_next(1'b0), .single(single | d_single), .multi(multi | d_multi), .channel(4'd0), .knob_mode);
 	mw_core core (.clk, .rst(srst), .flw_req, .flw_word, .flw_data, .flw_ack, .lcd_loc, .rom_req, .rom_addr, .rom_ack, .rom_two, .rom_prog, .rom_faddr, .rom_hit, .rom_hit2, .rom_fdata, .rom_take, .rom_take2, .rom_data, .midi_rx_valid(fw_valid), .midi_rx_data(fw_data),
-		.midi_tx_valid(tx_valid), .midi_tx_data(tx_data), .buttons(btn), .enc, .enc_taken, .lcd_demo, .lcd_ra, .lcd_rd, .leds(), .lcd_changed,
+		.midi_tx_valid(tx_valid), .midi_tx_data(tx_data), .buttons(btn | pb), .enc, .enc_taken, .lcd_title(title), .lcd_demo, .lcd_ra, .lcd_rd, .leds(), .lcd_changed,
 		.audio4, .audio_strobe, .dbg_insn, .dbg_pc, .dbg_bad, .dbg_dsp_unimpl);
 endmodule
