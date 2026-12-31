@@ -137,6 +137,7 @@ Single sounds and multis, 10 voices, no voice expansion.
 - Controllers are those of the Microwave XT, e.g. 50 cutoff, 56 resonance, 57 volume. `tools/Native Instruments/Microwave XT.nckk` is a Komplete Kontrol template with 13 pages of knobs.
 - OSD *Program change channel*: the MIDI channel on which keys, gamepad and OSD select programs in single mode; it should be the one the synthesizer receives on.
 - Display: the original's LCD with 2 x 40 characters, written by the firmware itself, and the LEDs of the front panel. Below: waveform (left cyan, right orange), spectrum, and messages about saving.
+- MiSTer's user LED: on while sounds are not on the SD card yet (or no sound file is chosen), flashing with received MIDI.
 - Red background: wrong firmware. Dark yellow: no firmware, or the second file is missing.
 
 ### Multi mode

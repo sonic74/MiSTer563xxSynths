@@ -226,5 +226,5 @@ status_video status_video (
 	.program_no(multi ? {multi_no[7] ? 4'd10 : 4'd12, multi_no[6:0]} : program_no), .program_name, .edited(multi ? medited : edited), .model(ed_on ? ed_tag : multi ? "  " : model), .ed_on, .ed_txt, .midi_channel(multi ? 5'd0 : status[7:3]),   // bank letter M
 	 .msg_on(msg != 0), .msg(msg_text), .running(running && !core_rst), .rom_bad(rom_loaded ? rom_bad : mid_bad), .rom_need2(mid_need2), .rom_loaded, .midi(midi_act), .cc_valid, .cc_num, .cc_val, .strobe, .l(out_l), .r_in(out_r)
 );
-assign LED_USER = midi_act | ioctl_download;
+midi_led midi_led (.clk(clk_sys), .valid(midi_act), .data(8'd0), .base(ioctl_download), .led(LED_USER));
 endmodule

@@ -8,6 +8,7 @@ set_global_assignment -name SYSTEMVERILOG_FILE rtl/dsp/dsp56303_periph.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/dsp/dsp56k_core.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/dsp/dsp56303.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/uart_rx.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/midi_led.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/midi_merge2.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/sysex_in.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/prog_buttons.sv

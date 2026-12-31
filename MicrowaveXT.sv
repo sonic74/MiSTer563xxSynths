@@ -226,5 +226,6 @@ mw_video mw_video (
 	.clk(clk_sys), .il(status[13]), .ce_pix(CE_PIXEL), .hs(VGA_HS), .vs(VGA_VS), .de(VGA_DE), .f1(VGA_F1), .r(VGA_R), .g(VGA_G), .b(VGA_B),
 	.lcd_ra, .lcd_rd, .leds, .rom_bad, .rom_loaded, .rom_need2, .msg, .strobe(scope_stb), .l(scope_l), .r_in(scope_r)
 );
-assign LED_USER = rx_valid | ioctl_download | fl_pending;
+// on: loading, or sounds that are not on the SD card yet; MIDI flashes on top
+midi_led midi_led (.clk(clk_sys), .valid(rx_valid), .data(rx_data), .base(ioctl_download | fl_pending), .led(LED_USER));
 endmodule

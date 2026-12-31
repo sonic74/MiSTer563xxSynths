@@ -71,7 +71,7 @@ module virus_core #(parameter int CLK_HZ = 72_000_000) (
 	uart_rx #(.CLK_HZ(CLK_HZ)) uart (.clk, .rst, .rx(midi_rx), .data(ud[0]), .valid(uv[0]));
 	uart_rx #(.CLK_HZ(CLK_HZ)) uart2 (.clk, .rst, .rx(midi_rx2), .data(ud[1]), .valid(uv[1]));
 	midi_merge2 #(.CLK_HZ(CLK_HZ)) midi_in (.clk, .rst, .in_valid(uv), .in_data(ud), .out_valid(mv), .out_data(md));
-	assign midi_activity = mv;
+	assign midi_activity = mv && md < 8'hf8;         // not clock and active sensing
 
 	logic        dsp_rst, h_we, rx_wr, rx_full, tx_rd, tx_empty;
 	logic [23:0] pc0, h_addr, h_wdata, tx_data;

@@ -21,6 +21,7 @@ set_global_assignment -name SYSTEMVERILOG_FILE rtl/mw/mw_demo.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/mw/mw_uart_tx.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/mw/mw_video.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/uart_rx.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/midi_led.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/midi_merge2.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/prog_buttons.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/mw/mw_prog.sv
