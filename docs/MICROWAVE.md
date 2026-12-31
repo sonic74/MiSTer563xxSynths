@@ -89,7 +89,7 @@ rtl/cpu32/cpu32.sv + cpu32_exec.svh, own core. `sim/run_mw_cpu.sh [instructions]
 - `sim/run_mw_sys.sh <seconds> [out.wav] ["t:90,3c,64 ..."]`: the whole core in Verilator. Boots like the emulator (LCD: "Checking XT", version,
   "10 Voices ~~~", "Init Multi V1.0"), a MIDI note sounds as in gearmulator (same pitch, level within 2 % over the first second). Not bit-identical:
   the timing between the processors differs.
-- MiSTer top MicrowaveXT.sv (`PROJ=MicrowaveXT ./build.sh`): ROM image (the two flash halves interleaved, games/MicrowaveXT/boot.rom) in DDR3, read through a
+- MiSTer top MicrowaveXT.sv (`PROJ=MicrowaveXT ./build.sh`): ROM image (the two flash halves interleaved) in DDR3, read through a
   direct mapped 8 KB cache (rtl/mw/mw_rom.sv, test sim/mw_rom), LCD screen (rtl/mw/mw_video.sv), MIDI in and out on the UART, audio 40 kHz through
   interp8 (now with a parameter for the rate).
 - Size: the first CPU32 had 17.9 K ALMs (loops of the shift function, register file written from everywhere). Shifts now one bit per clock, the
@@ -161,7 +161,7 @@ rtl/cpu32/cpu32.sv + cpu32_exec.svh, own core. `sim/run_mw_cpu.sh [instructions]
   Addresses and sizes: tables $1146e8, $114728. $13d000-$13fff8: list of changes, each: offset of the next one (word, from $13d000; FFFF = end), kind (byte: 0-4 =
   whole item, 8-12 = single bytes), number (byte), then the item, or a count (word) and pairs of position and value. Applied in order ($112bd8).
 - A sound is 256 bit fields, most significant bit first, all bits inverted. Field widths: $114b48, or $114c48 if the first field is 0 (older format, converted
-  when read, $113084). The script takes the widths from boot.rom, it contains no data of the firmware.
+  when read, $113084). The script takes the widths from the firmware files, it contains no data of the firmware.
 - Test: tools/xtload/xtdump.cpp lets the firmware store random sounds and dump all 256, xtdump_check.py compares: 16 images equal byte for byte, among them
   reorganised ones, one with 256 sounds in the old format, and a collection played back with 0.161 s between the dumps (all 256 stored).
 - Waldorf's collections: type 0 (some 1), bank A, bank B, then multis, waves; 0.04 to 0.25 s between the dumps; single sounds for the edit buffer (20 00).

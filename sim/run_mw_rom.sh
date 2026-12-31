@@ -1,5 +1,5 @@
 #!/bin/bash
-# ROM path of the Microwave core (download, cache, instruction buffer). usage: sim/run_mw_rom.sh
+# ROM path of the Microwave core (download as two halves or one file, cache, instruction buffer). usage: sim/run_mw_rom.sh
 set -e
 cd "$(dirname "$0")/.."; R=$PWD; V=tools/verilator/include; O=sim/mw_rom/obj
 rm -rf $O; mkdir -p $O

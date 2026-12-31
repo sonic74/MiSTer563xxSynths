@@ -3,7 +3,7 @@
 # all sounds.mid = banks A and B, my sounds.mid = only those that differ from the factory sounds, folder "single" = each of these alone.
 # The first two store the sounds in their places when played (and replace what is there), a single one only goes to the edit buffer, as in Waldorf's collections.
 # MiSTer: copy to /media/fat/Scripts and start it from the Scripts menu.
-# Computer: microwave_export.sh "My sounds.sav" [target folder] [boot.rom], boot.rom is otherwise taken from the folder of the sound file.
+# Computer: microwave_export.sh "My sounds.sav" [target folder] [folder with the firmware files], otherwise they are taken from the folder of the sound file.
 python3 - "$@" <<'EOF'
 import os,re,sys
 FAT='/media/fat/'
@@ -56,8 +56,19 @@ def sounds(d,rom):                                    # 96 KB: 256 packed sounds
 src=sound_file(); print('Sound file:',src,flush=True); d=read(src)
 if len(d)!=98816 or (any(d) and d[:512]!=b'MWXT FLASH 1'.ljust(512,b'\0')): sys.exit('This is not a sound file of the Microwave XT core.')
 if not any(d): sys.exit('The sound file is still empty. Start the core with it first.')
-rom=read(sys.argv[3] if len(sys.argv)>3 else os.path.join(os.path.dirname(os.path.abspath(src)),'boot.rom'))
-if len(rom)!=262144 or any(sum(rom[a:a+256])!=1504 or max(rom[a:a+256])>7 for a in (0x14b48,0x14c48)): sys.exit('boot.rom is not the firmware this script knows (2.33).')
+def firmware(d):                                      # the two flash chips (the lower one starts with C0, the upper one with DE), or both interleaved
+    h={}
+    for fn in sorted(os.listdir(d)) if os.path.isdir(d) else sys.exit('No such folder: '+d):
+        p=os.path.join(d,fn)
+        if not os.path.isfile(p) or os.path.getsize(p) not in (131072,262144): continue
+        x=read(p)
+        if len(x)==262144:
+            if x[:2]==b'\xc0\xde': return x
+        elif x[0] in (0xc0,0xde): h[x[0]]=x
+    if len(h)<2: sys.exit('The firmware files are not in the folder '+d)
+    r=bytearray(262144); r[0::2]=h[0xc0]; r[1::2]=h[0xde]; return bytes(r)
+rom=firmware(sys.argv[3] if len(sys.argv)>3 else os.path.dirname(os.path.abspath(src)))
+if any(sum(rom[a:a+256])!=1504 or max(rom[a:a+256])>7 for a in (0x14b48,0x14c48)): sys.exit('This is not the firmware the script knows (2.33).')
 S=sounds(d[512:],rom); F=sounds(rom[0x28000:],rom)
 msg=lambda i,s,edit=False: b'\xf0\x3e\x0e\x00\x10'+(b'\x20\0' if edit else bytes((i>>7,i&127)))+s+bytes((sum(s)&127,0xf7))
 M=[msg(i,s) for i,s in enumerate(S)]; mine=[i for i in range(256) if S[i]!=F[i]]

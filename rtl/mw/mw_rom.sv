@@ -1,6 +1,7 @@
 // Microwave firmware image (256 KB, the two EPROM halves interleaved) in DDR3 at $30000000, read by the CPU as 16 bit words
 // through a direct mapped cache of 1024 lines of 8 bytes. In front of it two lines of the instruction stream: the current one and
-// the next one, fetched from the cache ahead of time; words in them are there in the same clock (hit / hit2 / fdata). Download: bytes from the OSD (index 0 = boot.rom, 1 = "Load firmware").
+// the next one, fetched from the cache ahead of time; words in them are there in the same clock (hit / hit2 / fdata). Download (index 0 and 1): the contents of the two
+// flash chips, 128 KB each, in any order: the lower one (even bytes) starts with C0, the upper one with DE; or both interleaved as one file (boot.rom: C0 DE).
 module mw_rom (
 	input  logic        clk,
 	input  logic        reset,
@@ -12,7 +13,8 @@ module mw_rom (
 	output logic        ioctl_wait,
 	output logic        loading,
 	output logic        loaded,           // a complete image was loaded
-	output logic        bad,              // a file of the wrong size
+	output logic        bad,              // a file of the wrong size or content
+	output logic        need2,            // one half is there, the other one is missing
 
 	input  logic        req,              // held until ack
 	input  logic [17:1] addr,
@@ -45,9 +47,18 @@ module mw_rom (
 	output logic        DDRAM_WE
 );
 	assign DDRAM_BURSTCNT = 8'd1;
-	wire dl = ioctl_download && (ioctl_index[7:0] == 8'd0 || ioctl_index[7:0] == 8'd1);
+	wire dl = ioctl_download && ioctl_index[5:0] <= 6'd1;            // the bits above: which of the file extensions, or n of boot<n>.rom
 	logic dl_q, pend, waiting;
-	logic [17:0] wa, maxa; logic [7:0] wd;
+	logic [17:0] wa; logic [26:0] maxa; logic [7:0] wd;
+	typedef enum logic [1:0] { K_NONE, K_LOW, K_UP, K_ALL } kind_t;
+	kind_t kind, kn; logic have_lo, have_up;
+	assign need2 = have_lo | have_up;
+	always_comb begin                                     // from the first two bytes
+		kn = kind;
+		if (ioctl_addr == 27'd0) kn = ioctl_dout == 8'hc0 ? K_LOW : ioctl_dout == 8'hde ? K_UP : K_NONE;
+		else if (ioctl_addr == 27'd1 && kind == K_LOW && ioctl_dout == 8'hde) kn = K_ALL;
+	end
+	wire fits = kn != K_NONE && ioctl_addr[26:18] == 9'd0 && (kn == K_ALL || !ioctl_addr[17]);
 	assign ioctl_wait = pend | (dl && ioctl_wr);
 	assign loading = dl;
 
@@ -91,10 +102,21 @@ module mw_rom (
 		if (!DDRAM_BUSY) begin DDRAM_WE <= 1'b0; DDRAM_RD <= 1'b0; end
 		// download
 		dl_q <= dl;
-		if (dl && !dl_q) begin maxa <= 0; loaded <= 1'b0; bad <= 1'b0; flush <= 1'b1; flush_i <= 0; cv <= 1'b0; nv <= 1'b0; pfl <= 1'b0; end
+		if (dl && !dl_q) begin maxa <= 0; kind <= K_NONE; loaded <= 1'b0; bad <= 1'b0; flush <= 1'b1; flush_i <= 0; cv <= 1'b0; nv <= 1'b0; pfl <= 1'b0; end
 		if (flush) begin flush_i <= flush_i + 10'd1; if (flush_i == 10'd1023) flush <= 1'b0; end
-		if (dl && ioctl_wr) begin pend <= 1'b1; wa <= ioctl_addr[17:0]; wd <= ioctl_dout; if (ioctl_addr[17:0] > maxa) maxa <= ioctl_addr[17:0]; end
-		if (!dl && dl_q) begin loaded <= (maxa == 18'h3ffff); bad <= (maxa != 18'h3ffff); end
+		if (dl && ioctl_wr) begin
+			kind <= kn; pend <= fits; wd <= ioctl_dout; if (ioctl_addr > maxa) maxa <= ioctl_addr;
+			wa <= kn == K_ALL ? ioctl_addr[17:0] : {ioctl_addr[16:0], kn == K_UP};
+		end
+		if (!dl && dl_q) begin                                       // complete: the next half starts a new pair, as the firmware changes the flash meanwhile
+			bad <= maxa != (kind == K_ALL ? 27'h3ffff : 27'h1ffff) || kind == K_NONE;
+			if (kind == K_ALL) begin have_lo <= 1'b0; have_up <= 1'b0; loaded <= maxa == 27'h3ffff; end
+			else if (kind != K_NONE) begin
+				if (maxa == 27'h1ffff && (kind == K_LOW ? have_up : have_lo)) begin loaded <= 1'b1; have_lo <= 1'b0; have_up <= 1'b0; end
+				else if (kind == K_LOW) have_lo <= maxa == 27'h1ffff;
+				else have_up <= maxa == 27'h1ffff;
+			end
+		end
 		if (!DDRAM_WE && !DDRAM_RD) begin
 			if (pend) begin
 				pend <= 1'b0; DDRAM_WE <= 1'b1;
@@ -128,6 +150,6 @@ module mw_rom (
 			ack <= 1'b1; data <= pick(be, addr[2:1]); two <= addr[2:1] != 2'd3;
 			if (prog) newline(be);
 		end
-		if (reset) begin pend <= 1'b0; waiting <= 1'b0; m_wait <= 1'b0; DDRAM_WE <= 1'b0; DDRAM_RD <= 1'b0; loaded <= 1'b0; bad <= 1'b0; flush <= 1'b1; flush_i <= 0; cv <= 1'b0; nv <= 1'b0; pfl <= 1'b0; pf_miss <= 1'b0; end
+		if (reset) begin pend <= 1'b0; waiting <= 1'b0; m_wait <= 1'b0; DDRAM_WE <= 1'b0; DDRAM_RD <= 1'b0; loaded <= 1'b0; bad <= 1'b0; have_lo <= 1'b0; have_up <= 1'b0; flush <= 1'b1; flush_i <= 0; cv <= 1'b0; nv <= 1'b0; pfl <= 1'b0; pf_miss <= 1'b0; end
 	end
 endmodule

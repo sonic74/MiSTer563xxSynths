@@ -19,7 +19,7 @@ for b in sorted(glob.glob(S+'/*.bin')):
     r=open(b,'rb').read(); d=open(b[:-3]+'syx','rb').read(); sav=b[:-3]+'sav'
     if len(d)!=67840: continue
     open(sav,'wb').write(b'MWXT FLASH 1'.ljust(512,b'\0')+r[0x28000:])
-    p=subprocess.run(['tools/mister/microwave_export.sh',sav,b[:-4]+'_out','releases/mw_boot.rom'],capture_output=True,text=True)
+    p=subprocess.run(['tools/mister/microwave_export.sh',sav,b[:-4]+'_out','fw/mw2'],capture_output=True,text=True)
     if p.returncode or p.stderr: print(b,p.stdout[-200:],p.stderr[-600:]); bad+=1; continue
     m=b''.join(msgs(b[:-4]+'_out/all sounds.mid')); diff=[(i//265,i%265-7,m[i],d[i]) for i in range(len(d)) if m[i]!=d[i]]
     j=0x15000; q=r[0x28000:]; n=0

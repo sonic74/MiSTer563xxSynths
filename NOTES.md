@@ -168,7 +168,8 @@
 ## Microwave II / XT core (details: docs/MICROWAVE.md)
 - Own CPU32 core (rtl/cpu32, identical with Musashi for 60 M instructions: sim/run_mw_cpu.sh), DSP with DMA and host commands (bit-identical replay:
   sim/run_mw_dsp.sh), 68331 peripherals, front panel, HI08 with bootstrap (rtl/mw), whole core: sim/run_mw_sys.sh, MiSTer: PROJ=MicrowaveXT ./build.sh.
-- Firmware image: the two halves interleaved, games/MicrowaveXT/boot.rom. Plays on hardware since 2026-12-30.
+- Firmware: the two flash halves (.bin, 128 KB), chosen in the OSD (FC0, FC1); mw_rom.sv recognises them by the first byte (C0 lower, DE upper) and interleaves them. Both in one file (boot.rom,
+  C0 DE) works, too. A half loaded later starts a new pair, because the firmware changes the flash image while it runs. Test: sim/run_mw_rom.sh. The halves are not tried on hardware yet.
 - Pitfalls: pkill -f matches the own shell; Quartus 17 does not take localparam in a parameter port list; a .qsf without a newline at the end swallows
   an appended line.
 
@@ -184,4 +185,4 @@ Hardware, 2026-12-31: `VirusA_multi_seed1` and `MicrowaveXT_port_seed2` start on
 
 Virus firmware as .mid files (rtl/mid_rom.sv, file_store.sv): OSD entries "FC0" (boot.rom or .mid) and "FC1" (.mid). MiSTer remembers the chosen files and loads them at every start; with a file chosen
 under FC0 it does not load boot.rom by itself. The core recognises a .mid file by its first byte and the half by the sector numbers in it, checks every packet's checksum and the number of packets,
-and builds the ROM image (virus_host.sv) when both halves are there (0.05 s). Test: `sim/run_mid.sh boot.rom 1.mid 2.mid`; complete core: `MID1=.. MID2=.. sim/files/tb send`. Not tried on hardware yet.
+and builds the ROM image (virus_host.sv) when both halves are there (0.05 s). Test: `sim/run_mid.sh 1.mid 2.mid`, makes releases/boot.rom for the other tests if it is missing; complete core: `MID1=.. MID2=.. sim/files/tb send`. Not tried on hardware yet.

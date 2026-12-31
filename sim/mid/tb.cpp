@@ -1,5 +1,5 @@
 // file_store with the firmware as boot.rom or as two .mid files: the image in the DDR3 must be the reference image
-// usage: tb boot.rom first.mid second.mid
+// usage: tb boot.rom first.mid second.mid part(a-d) | tb - first.mid second.mid w image (writes the image)
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -41,6 +41,11 @@ int main(int, char** v)
 	auto rd = [](const char* f) { std::ifstream s(f, std::ios::binary); return V((std::istreambuf_iterator<char>(s)), {}); }; const V rom = rd(v[1]), a = rd(v[2]), b = rd(v[3]);
 	auto fresh = [&] { delete T; T = new Vfile_store; q.clear(); clear(); reset(); };
 	const std::string part = v[4];
+	if(part == "w")
+	{
+		fresh(); load(a, 0); load(b, 1); if(!T->rom_loaded) { puts("no image"); _exit(1); }
+		std::ofstream o(v[5], std::ios::binary); for(size_t w = 0; w < 98304; ++w) { uint32_t m = mem[w / 2] >> (w & 1 ? 32 : 0); m = (m & 0xffffff) == 0x5a5a5a ? 0 : m & 0xffffff; if(!w) m |= 0x41000000; o.write((char*)&m, 4); } o.close(); puts("image written"); _exit(!o);
+	}
 	if(part == "a")
 	{
 		fresh(); load(a, 0); chk("first file alone: not loaded, other one missing", !T->rom_loaded && T->mid_need2 && !T->mid_bad);

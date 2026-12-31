@@ -9,7 +9,7 @@ module mw_video (
 	output logic [6:0]  lcd_ra,
 	input  logic [7:0]  lcd_rd,
 	input  logic [31:0] leds,
-	input  logic        rom_bad, rom_loaded,
+	input  logic        rom_bad, rom_loaded, rom_need2,
 	input  logic [3:0]  msg,                      // 0 = none, else see msg_text
 	input  logic        strobe,                   // audio, 40 kHz
 	input  logic [15:0] l, r_in
@@ -43,7 +43,9 @@ module mw_video (
 	// message line below the spectrum: 40 characters in the grid of the LCD, y 453..476
 	localparam MY = 10'd453;
 	logic msgl; logic [319:0] mt; logic [7:0] mch;
-	always_comb case (msg)
+	logic [3:0] ms;                                                    // without firmware: what is missing
+	always_ff @(posedge clk) ms <= rom_loaded ? msg : rom_bad ? 4'd11 : rom_need2 ? 4'd10 : 4'd12;
+	always_comb case (ms)
 		4'd1: mt = "      sound saved on the SD card        ";
 		4'd2: mt = "no sound file: lost when the core ends! ";
 		4'd3: mt = " SD card error, sounds are NOT saved!   ";
@@ -53,10 +55,13 @@ module mw_video (
 		4'd7: mt = "sounds are saved in single mode only    ";
 		4'd8: mt = " not saved, please try again            ";
 		4'd9: mt = "        saving the sound ...            ";
+		4'd10: mt = " the 2nd firmware file is missing (OSD) ";
+		4'd11: mt = "         wrong firmware file            ";
+		4'd12: mt = "   no firmware, choose it in the OSD    ";
 		default: mt = {40{8'h20}};
 	endcase
 	assign mch = 8'(mt >> {6'd39 - col, 3'd0});
-	wire in_msg = msg != 4'd0 && h >= X0 && h < X0 + 10'd480 && v >= MY && v < MY + 10'd24;
+	wire in_msg = ms != 4'd0 && h >= X0 && h < X0 + 10'd480 && v >= MY && v < MY + 10'd24;
 	assign lcd_ra = {line ? 7'd40 : 7'd0} + {1'b0, col};
 	// pipeline: character (this clock), font row (next), pixel
 	logic [2:0] dr1; logic [3:0] cx1, cx2; logic in1, in2, vis1, vis2;

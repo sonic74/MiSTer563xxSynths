@@ -33,7 +33,8 @@ assign VIDEO_ARY = 13'd3;
 localparam CONF_STR = {
 	"MicrowaveXT;UART31250,MIDI;",
 	"-;",
-	"F1,ROM,Load firmware;",
+	"FC0,BINROM,Firmware;",
+	"FC1,BIN,Firmware 2nd file;",
 	"-;",
 	"SC0,SAV,My sounds;",
 	"R[11],Save sound;",
@@ -81,7 +82,7 @@ hps_io #(.CONF_STR(CONF_STR)) hps_io (
 	.ioctl_download(ioctl_download), .ioctl_index(ioctl_index), .ioctl_wr(ioctl_wr), .ioctl_addr(ioctl_addr), .ioctl_dout(ioctl_dout), .ioctl_wait(ioctl_wait)
 );
 
-wire rom_loading, rom_loaded, rom_bad, fl_hold;
+wire rom_loading, rom_loaded, rom_bad, rom_need2, fl_hold;
 reg [1:0] rst_s;
 always @(posedge clk_sys) rst_s <= {rst_s[0], RESET | status[0] | buttons[1] | ~pll_locked};
 reg core_rst;
@@ -101,7 +102,7 @@ wire [63:0] m_wd, m_rd;
 mw_rom mw_rom (
 	.clk(clk_sys), .reset(~pll_locked),
 	.ioctl_download, .ioctl_wr, .ioctl_index, .ioctl_addr, .ioctl_dout, .ioctl_wait,
-	.loading(rom_loading), .loaded(rom_loaded), .bad(rom_bad),
+	.loading(rom_loading), .loaded(rom_loaded), .bad(rom_bad), .need2(rom_need2),
 	.req(rom_req), .addr(rom_addr), .ack(rom_ack), .data(rom_data),
 	.prog(rom_prog), .two(rom_two), .faddr(rom_faddr), .hit(rom_hit), .hit2(rom_hit2), .fdata(rom_fdata), .take(rom_take), .take2(rom_take2),
 	.m_req, .m_we, .m_addr, .m_be, .m_wd, .m_rd, .m_ack,
@@ -223,7 +224,7 @@ reg        scope_stb;
 always @(posedge clk_sys) begin scope_stb <= audio_strobe; scope_l <= audio4[23:8]; scope_r <= audio4[71:56]; end
 mw_video mw_video (
 	.clk(clk_sys), .il(status[13]), .ce_pix(CE_PIXEL), .hs(VGA_HS), .vs(VGA_VS), .de(VGA_DE), .f1(VGA_F1), .r(VGA_R), .g(VGA_G), .b(VGA_B),
-	.lcd_ra, .lcd_rd, .leds, .rom_bad, .rom_loaded, .msg, .strobe(scope_stb), .l(scope_l), .r_in(scope_r)
+	.lcd_ra, .lcd_rd, .leds, .rom_bad, .rom_loaded, .rom_need2, .msg, .strobe(scope_stb), .l(scope_l), .r_in(scope_r)
 );
 assign LED_USER = rx_valid | ioctl_download | fl_pending;
 endmodule

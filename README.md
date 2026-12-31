@@ -41,9 +41,8 @@ In the test pieces the output of the whole core is bit-identical to gearmulator'
 
 ### Installation
 1. Copy the core `VirusA_<date>.rbf` to `_Other/` on the SD card.
-2. Put the firmware into `games/VirusA/`: either a `boot.rom`, which is loaded by itself, or the `.mid` files. Choose these once in the OSD, one under *Firmware* and the other one under
-   *Firmware 2nd file* (in any order); MiSTer remembers them and loads them at every start. The firmware is not included.
-   Without multis and demo song, the `boot.rom` is an old one.
+2. Put the firmware, two `.mid` files, into `games/VirusA/`. Choose them once in the OSD, one under *Firmware* and the other one under *Firmware 2nd file* (in any order); MiSTer remembers
+   them and loads them at every start. The firmware is not included.
 3. Optional, for saving sounds: create an empty sound bank on the MiSTer, `head -c 65536 /dev/zero > "/media/fat/games/VirusA/My sounds 1.syx"`, and the same way one for multis, e.g. `My multis 1.syx`.
 
 ### Playing
@@ -103,7 +102,7 @@ always with the current sound). With *MIDI out: Sound changes* every newly selec
 |---|---|
 | single dump, edit buffer (bank 0, program 40h) | plays at once, in single mode; *Save sound* stores it in the personal bank |
 | single dump, edit buffer of a part (bank 0, program 0 to 15) | in multi mode: the sound of this part |
-| single dump, bank A to J | replaces the sound at this place, **until the core or its `boot.rom` is loaded again**; files on the SD card are not changed. Bank U is written by *Save sound* only |
+| single dump, bank A to J | replaces the sound at this place, **until the core or its firmware is loaded again**; files on the SD card are not changed. Bank U is written by *Save sound* only |
 | multi dump, edit buffer / bank A | plays at once, in multi mode / replaces the multi, as above |
 | parameter change, page A, B, C (`70`, `71`, `72`) | passed to the DSP; stored with *Save sound* if it is for the sound in single mode |
 
@@ -121,9 +120,9 @@ The original firmware runs on an own CPU32 core (the 68331's processor) and the 
 Single sounds and multis, 10 voices, no voice expansion.
 
 ### Installation
-1. You need the contents of the synthesizer's two flash chips (OS 2.33, 128 KB each): `lower_Am29F010.bin` and `upper_Am29F010.bin`.
-2. The core reads both interleaved as one file, `boot.rom`.
-3. Copy to the SD card: the core `MicrowaveXT_<date>.rbf` to `_Other/`, `boot.rom` to `games/MicrowaveXT/`.
+1. Copy the core `MicrowaveXT_<date>.rbf` to `_Other/` on the SD card.
+2. Put the firmware (OS 2.33), the contents of the synthesizer's two flash chips as two `.bin` files of 128 KB, into `games/MicrowaveXT/`. Choose them once in the OSD, one under *Firmware* and
+   the other one under *Firmware 2nd file* (in any order); MiSTer remembers them and loads them at every start. The firmware is not included.
 
 ### Playing
 | Key | Gamepad | Function |
@@ -138,7 +137,7 @@ Single sounds and multis, 10 voices, no voice expansion.
 - Controllers are those of the Microwave XT, e.g. 50 cutoff, 56 resonance, 57 volume. `tools/Native Instruments/Microwave XT.nckk` is a Komplete Kontrol template with 13 pages of knobs.
 - OSD *Program change channel*: the MIDI channel on which keys, gamepad and OSD select programs in single mode; it should be the one the synthesizer receives on.
 - Display: the original's LCD with 2 x 40 characters, written by the firmware itself, and the LEDs of the front panel. Below: waveform (left cyan, right orange), spectrum, and messages about saving.
-- Red background: wrong ROM file. Dark yellow: no ROM file.
+- Red background: wrong firmware. Dark yellow: no firmware, or the second file is missing.
 
 ### Multi mode
 OSD *Mode: Multi* switches the firmware to multi mode, where each instrument of a multi has its own sound and MIDI channel. All share the 10 voices.
@@ -156,9 +155,10 @@ A and B, 128 programs each: factory sounds, which you can replace with your own.
 - Create an empty sound file on the MiSTer, `head -c 98816 /dev/zero > "/media/fat/games/MicrowaveXT/My sounds.sav"`, and choose it once under *My sounds* in the OSD; MiSTer remembers it.
   The core fills it with the factory sounds; an empty file brings these back. Files of another size or content are not used. Without a sound file, saved sounds are lost when the core ends.
 - *Save sound* stores the sound with all changes in the program it belongs to, **replacing** the sound there. Single mode only.
-  The card is written only when something was stored, and the result is read back and compared. `boot.rom` is never changed.
+  The card is written only when something was stored, and the result is read back and compared. The firmware files are never changed.
 - **The sound file is not SysEx** but an image of the synthesizer's sound memory. Do not pass it on, it contains Waldorf's sounds.
-- To export, use the script `tools/mister/microwave_export.sh`. Start it from MiSTer's Scripts menu (copy it to `/media/fat/Scripts`) or on a computer: `microwave_export.sh "My sounds.sav" folder boot.rom`.
+- To export, use the script `tools/mister/microwave_export.sh`. Start it from MiSTer's Scripts menu (copy it to `/media/fat/Scripts`) or on a computer: `microwave_export.sh "My sounds.sav" target_folder firmware_folder`.
+  It needs the firmware files; in the Scripts menu it takes them from the folder of the sound file.
   It writes MIDI files like those of Waldorf's own collections to `games/MicrowaveXT/export/My sounds/`: `all sounds.mid` (banks A and B), `my sounds.mid` (those that differ from the factory sounds) and
   in `single` each of these alone. Played to a Microwave II / XT, the first two **replace the sounds in their places**; a single one goes to the edit buffer only.
 

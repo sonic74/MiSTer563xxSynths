@@ -29,11 +29,26 @@ int main(int argc, char** argv)
 	};
 	T.prog = 0; T.take = 0; T.take2 = 0; T.faddr = 0;
 	T.reset = 1; for(int i = 0; i < 3000; ++i) tick(); T.reset = 0;
-	T.ioctl_index = 0; T.ioctl_download = 1;
-	for(uint32_t i = 0; i < img.size(); ++i) { T.ioctl_addr = i; T.ioctl_dout = img[i]; T.ioctl_wr = 1; tick(); T.ioctl_wr = 0; while(T.ioctl_wait) tick(); }
-	for(int i = 0; i < 50; ++i) tick();
-	T.ioctl_download = 0; for(int i = 0; i < 3000; ++i) tick();
-	printf("loaded %d bad %d\n", T.loaded, T.bad);
+	int bad = 0; auto chk = [&](const char* t, bool ok) { bad += !ok; printf("%-60s %s\n", t, ok ? "ok" : "WRONG"); };
+	typedef std::vector<uint8_t> V;
+	auto load = [&](const V& d, int index)
+	{
+		T.ioctl_index = index; T.ioctl_download = 1; for(int i = 0; i < 20; ++i) tick();
+		for(uint32_t i = 0; i < d.size(); ++i) { T.ioctl_addr = i; T.ioctl_dout = d[i]; T.ioctl_wr = 1; tick(); T.ioctl_wr = 0; while(T.ioctl_wait) tick(); }
+		for(int i = 0; i < 50; ++i) tick();
+		T.ioctl_download = 0; for(int i = 0; i < 3000; ++i) tick();
+	};
+	img[0] = 0xc0; img[1] = 0xde; img[2] = 0; V lo, up; for(size_t i = 0; i < img.size(); i += 2) { lo.push_back(img[i]); up.push_back(img[i + 1]); }
+	auto clear = [&] { for(auto& b : ddr) b = 0x5a; };
+	auto is = [&](bool l, bool b, bool n) { return T.loaded == l && T.bad == b && T.need2 == n; };
+	clear(); load(img, 0); chk("both halves in one file", is(1, 0, 0) && ddr == img);
+	clear(); load(lo, 0x40); chk("lower half: other one missing", is(0, 0, 1)); load(up, 1); chk("upper half: loaded, same image", is(1, 0, 0) && ddr == img);
+	load(up, 1); chk("one of them again: other one missing", is(0, 0, 1)); load(lo, 0); chk("other order: loaded, same image", is(1, 0, 0) && ddr == img);
+	clear(); load(lo, 0); load(lo, 1); chk("the same half twice: still missing", is(0, 0, 1)); V x = up; x[0] = 0x4d; load(x, 1); chk("another file: refused, nothing written", is(0, 1, 1) && ddr[1] == 0x5a);
+	x = up; x.resize(100000); load(x, 1); chk("cut off: refused", is(0, 1, 1)); x = up; x.resize(140000); load(x, 1); chk("too long: refused", is(0, 1, 1)); load(up, 1); chk("right one: loaded, same image", is(1, 0, 0) && ddr == img);
+	x = lo; x.resize(1); load(x, 0); chk("one byte: refused", is(0, 1, 0)); x.clear(); load(x, 0); chk("empty file: refused", is(0, 1, 0)); x = img; x.resize(524288); load(x, 0); chk("both in one file, too long: refused", is(0, 1, 0));
+	load(up, 0x40); load(img, 0); chk("one half, then both in one file: loaded", is(1, 0, 0) && ddr == img);
+	clear(); load(up, 0); load(lo, 1); chk("the pair for the tests below", is(1, 0, 0) && ddr == img);
 	int errs = 0; uint64_t cyc = 0;
 	for(int k = 0; k < 200000; ++k)
 	{
@@ -87,5 +102,5 @@ int main(int argc, char** argv)
 		T.req = 0; for(int i = rand() % 6; i > 0; --i) tick();
 	}
 	printf("%s, stream: %d errors, %.1f %% from the buffer, %.2f clocks per access\n", serr ? "FAILED" : "OK", serr, 100.0 * fast / acc, double(clocks) / acc);
-	return errs != 0 || serr != 0;
+	return errs != 0 || serr != 0 || bad;
 }
