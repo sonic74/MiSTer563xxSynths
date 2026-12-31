@@ -190,7 +190,7 @@ For the tests run `tools/setup_ref.sh` once (fetches gearmulator). `sim/run_cosi
 core. `sim/run_files.sh [bank|knob|send|x|m]`: files, saving, knobs, MIDI output, SysEx, multi editing. `sim/run_multi.sh`, `sim/run_demo.sh`: multi mode, demo song. Details and history: [NOTES.md](NOTES.md).
 
 **Microwave II / XT:** build with `PROJ=MicrowaveXT ./build.sh`. `sim/run_mw_cpu.sh` (CPU against Musashi, instruction by instruction), `sim/run_mw_dsp.sh` (DSP against gearmulator, bit by bit),
-`sim/run_mw_flash.sh` (flash and sound file), `sim/run_mw_sys.sh` (whole core). Details: [docs/MICROWAVE.md](docs/MICROWAVE.md).
+`sim/run_mw_flash.sh` (flash and sound file), `sim/run_mw_sys.sh` (whole core). Details: [NOTES.md](NOTES.md#microwave-ii--xt-core).
 
 ## Licence and credits
 GPL version 3, see [LICENSE](LICENSE). Written by Opus 5.6. Without gearmulator by The Usual Suspects these cores would not exist: it was the reference for all tests, and the instruction
