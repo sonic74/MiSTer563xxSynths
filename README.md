@@ -60,6 +60,16 @@ In the test pieces the output of the whole core is bit-identical to gearmulator'
   Right of it: Virus model if a sound was made for a newer one, MIDI lamp, output level. Below: waveform (left cyan, right orange) and spectrum (30 Hz - 20 kHz).
 - Red background: wrong firmware. Dark yellow: no firmware, or the second file is missing.
 
+**User LED** of the MiSTer:
+
+| LED | Meaning |
+|---|---|
+| off | ready |
+| short flashes | MIDI is received (notes, controllers, program changes, SysEx; not clock and active sensing) |
+| on | a file is being loaded |
+
+The LED does not show unsaved changes: for these, watch the bank letter on the display (lower case).
+
 ### Multi mode
 OSD *Play mode: Multi*. The programs are now the 128 multis of the original (bank letter M; 0 to 23 are finished ones, most of the others are empty templates called "Multi").
 Each of the 16 parts has its own sound and MIDI channel, the OSD's MIDI channel has no meaning here. Notes and controllers go to the parts on their channel; program change and
@@ -137,8 +147,20 @@ Single sounds and multis, 10 voices, no voice expansion.
 - Controllers are those of the Microwave XT, e.g. 50 cutoff, 56 resonance, 57 volume. `tools/Native Instruments/Microwave XT.nckk` is a Komplete Kontrol template with 13 pages of knobs.
 - OSD *Program change channel*: the MIDI channel on which keys, gamepad and OSD select programs in single mode; it should be the one the synthesizer receives on.
 - Display: the original's LCD with 2 x 40 characters, written by the firmware itself, and the LEDs of the front panel. Below: waveform (left cyan, right orange), spectrum, and messages about saving.
-- MiSTer's user LED: on while sounds are not on the SD card yet (or no sound file is chosen), flashing with received MIDI.
 - Red background: wrong firmware. Dark yellow: no firmware, or the second file is missing.
+
+**User LED** of the MiSTer:
+
+| LED | Meaning |
+|---|---|
+| off | everything stored is on the SD card |
+| on | stored sounds are not on the SD card yet, or a file is being loaded |
+| short flashes, or short gaps while it is on | MIDI is received (not clock and active sensing) |
+
+- After *Save sound*, or when a sound is received for a place in bank A or B, it lights up and goes off again when the card is written, usually within a few seconds. **Wait for this before switching off.**
+- If it stays on, the sounds cannot be saved: no sound file is chosen, the file is the wrong one or write protected, or the card has an error. A message on the screen says which when it happens.
+  To rescue the sounds, choose a **new, empty** sound file (see below): it takes them over. An existing file replaces them with its own.
+- Changes you have not stored yet, such as a turned knob, do not light it.
 
 ### Multi mode
 OSD *Mode: Multi* switches the firmware to multi mode, where each instrument of a multi has its own sound and MIDI channel. All share the 10 voices.
