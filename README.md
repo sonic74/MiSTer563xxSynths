@@ -1,23 +1,44 @@
-# Virus A for MiSTer
+# Motorola DSP563xx based synthesizers on MiSTer
 
-The Access Virus A synthesizer (1997) as a core for the [MiSTer](https://github.com/MiSTer-devel) FPGA platform (DE10-Nano). The original operating system 2.80
-runs unmodified on an FPGA implementation of the Motorola DSP56303. The DSP was compared with the emulator [gearmulator](https://github.com/dsp56300/gearmulator)
-instruction by instruction; in the test pieces the output of the whole core is bit-identical to it.
+Synthesizers built around the Motorola DSP56303 as cores for the [MiSTer](https://github.com/MiSTer-devel) FPGA platform (DE10-Nano). The original firmware runs
+unmodified on an FPGA implementation of the DSP, which was compared with the emulator [gearmulator](https://github.com/dsp56300/gearmulator) instruction by instruction.
 
+| Core | Synthesizer | Voices | Firmware |
+|---|---|---|---|
+| [`VirusA`](#access-virus-a) | Access Virus A (1997) | 12 | OS 2.80 |
+| [`MicrowaveXT`](#waldorf-microwave-ii--xt) | Waldorf Microwave II / XT, work in progress | 10 | OS 2.33 |
+
+## Before you start
+
+### Firmware
+**No firmware is included.** It is copyrighted by the manufacturers, so please do not ask for it here. Each core reads one file, `boot.rom`. The files stay on your computer and your SD card: **do not pass `boot.rom` on**.
+
+### MIDI
+Connect a USB MIDI keyboard, start the core and set in the OSD's system page: *UART mode* MIDI, *MidiLink* USB, 31250 baud.
+
+**User port:** OSD *User port: MIDI in/out*, for a MIDI interface board at MiSTer's user port. MIDI in is D+ (`USER_IO[0]`), MIDI out is D- (`USER_IO[1]`), as in the Atari ST, Minimig and ao486 cores.
+Without an IO board the same signals are at the DE10-Nano's Arduino header: MIDI in = SCL, MIDI out = SDA, supply 3.3 V and GND from its power header (not 5 V).
+USB and the user port work at the same time. MIDI in needs an optocoupler and 3.3 V levels: **never connect a MIDI socket directly**. Switched off (default) the port is not used. Not tried on hardware yet.
+
+### Video
+OSD *Video*: 31 kHz (640x480, 60 Hz, for VGA and HDMI) or 15 kHz interlaced (640x480i, 15.7 kHz, 59.8 Hz, for TVs and 15 kHz monitors;
+analog output with `vga_scaler=0`; HDMI deinterlaces). Test: `sim/run_video.sh`.
+
+## Access Virus A
 ![Virus A core playing the demo song](docs/virus_demo.png)
 
 *(screenshot from the MiSTer, playing the demo song)*
 
-**No firmware is included.** You need the two `.mid` files of OS 2.80.
+In the test pieces the output of the whole core is bit-identical to gearmulator's.
 
-## Installation
-1. The core reads the firmware as one ROM image, `boot.rom` (layout: see `rtl/virus_host.sv`). Do not pass `boot.rom` on, it contains the firmware.
+### Installation
+1. You need the two `.mid` files of the firmware, OS 2.80.
+2. The core reads the firmware as one ROM image, `boot.rom` (layout: see `rtl/virus_host.sv`).
    Multi mode and the demo song need a current `boot.rom` (older ones work for everything else).
-2. Copy to the SD card: the core `VirusA_<date>.rbf` to `_Other/`, `boot.rom` to `games/VirusA/`.
-3. Optional, for saving sounds: create an empty sound bank on the MiSTer, `head -c 65536 /dev/zero > "/media/fat/games/VirusA/My sounds 1.syx"`, and the same way one for multis, e.g. `My multis 1.syx`
-4. Connect a USB MIDI keyboard, start the core and set in the OSD's system page: *UART mode* MIDI, *MidiLink* USB, 31250 baud.
+3. Copy to the SD card: the core `VirusA_<date>.rbf` to `_Other/`, `boot.rom` to `games/VirusA/`.
+4. Optional, for saving sounds: create an empty sound bank on the MiSTer, `head -c 65536 /dev/zero > "/media/fat/games/VirusA/My sounds 1.syx"`, and the same way one for multis, e.g. `My multis 1.syx`.
 
-## Playing
+### Playing
 | Key | Gamepad | Function |
 |---|---|---|
 | left / right | left / right | previous / next program |
@@ -69,12 +90,6 @@ both ends; parameters with few settings use the whole knob. *Relative 1/127* and
 *Send sound* in the OSD sends the current sound as a SysEx single dump of the edit buffer. The core also answers dump requests (`F0 00 20 33 01 <device> 30 <bank> <program> F7`,
 always with the current sound). With *MIDI out: Sound changes* every newly selected sound is sent, after bank select and program change if it was selected at the core.
 
-## MIDI at the user port
-Both cores: OSD *User port: MIDI in/out*, for a MIDI interface board at MiSTer's user port. MIDI in is D+ (`USER_IO[0]`), MIDI out is D- (`USER_IO[1]`), as in the Atari ST, Minimig and ao486 cores.
-Without an IO board the same signals are at the DE10-Nano's Arduino header: MIDI in = SCL, MIDI out = SDA, supply 3.3 V and GND from its power header (not 5 V).
-USB and the user port work at the same time. MIDI in needs an optocoupler and 3.3 V levels: **never connect a MIDI socket directly**. Switched off (default) the port is not used. Not tried on hardware yet.
-
-## Limits
 ### Receiving sounds and changes over MIDI (SysEx)
 | Message | Effect |
 |---|---|
@@ -86,27 +101,23 @@ USB and the user port work at the same time. MIDI in needs an optocoupler and 3.
 
 Dumps with a wrong checksum are ignored. The play mode follows the last sound or multi received; the OSD option works again when it is changed.
 
+### Limits
 Not implemented: the vocoder's and other audio inputs, outputs 2 and 3, saving arpeggiator changes.
 
-## Building and testing
-`./build.sh` builds the core with Quartus 17 in docker; a result that misses the timing is not released (try `SEED=2 ./build.sh`).
-For the tests run `tools/setup_ref.sh` once (fetches gearmulator). `sim/run_cosim.sh`: DSP against gearmulator, instruction by instruction. `sim/run_core.sh 1.3`: sound of the whole
-core. `sim/run_files.sh [bank|knob|send|x|m]`: files, saving, knobs, MIDI output, SysEx, multi editing. `sim/run_multi.sh`, `sim/run_demo.sh`: multi mode, demo song. Details and history: [NOTES.md](NOTES.md).
-
-## Video
-OSD *Video*: 31 kHz (640x480, 60 Hz, for VGA and HDMI) or 15 kHz interlaced (640x480i, 15.7 kHz, 59.8 Hz, for TVs and 15 kHz monitors;
-analog output with `vga_scaler=0`; HDMI deinterlaces). Both cores. Test: `sim/run_video.sh`.
-
-## Waldorf Microwave II / XT (second core, work in progress)
-The same repository has a second core, `MicrowaveXT`: the original Microwave II / XT firmware (OS 2.33) on an own CPU32 core (the 68331's processor) and
-the DSP56303 of the Virus core, with the 68331's timers, serial port and front panel controller. Single sounds and multis, 10 voices, no voice expansion.
-
+## Waldorf Microwave II / XT
 ![Microwave II / XT core playing the demo song](docs/microwave_demo.png)
 
 *(screenshot from the MiSTer, playing the demo song)*
 
-- Firmware: the two EPROM halves interleaved as one file, `boot.rom`, copy to `games/MicrowaveXT/`,
-  the core `MicrowaveXT_<date>.rbf` to `_Other/`. MIDI setup as above.
+The original firmware runs on an own CPU32 core (the 68331's processor) and the DSP56303 of the Virus core, with the 68331's timers, serial port and front panel controller.
+Single sounds and multis, 10 voices, no voice expansion.
+
+### Installation
+1. You need the contents of the synthesizer's two flash chips (OS 2.33, 128 KB each): `lower_Am29F010.bin` and `upper_Am29F010.bin`.
+2. The core reads both interleaved as one file, `boot.rom`.
+3. Copy to the SD card: the core `MicrowaveXT_<date>.rbf` to `_Other/`, `boot.rom` to `games/MicrowaveXT/`.
+
+### Playing and saving
 - Control by MIDI: notes, controllers (Microwave XT controller numbers), program change, bank select CC 32. `tools/Native Instruments/Microwave XT.nckk` is a
   Komplete Kontrol template with 13 pages of knobs. OSD: mode single / multi, next / previous program, next bank, the channel for program changes;
   gamepad and keyboard select programs as on the Virus core. OSD *Knobs*: direct, no jump, relative (as on the Virus core).
@@ -123,9 +134,15 @@ the DSP56303 of the Virus core, with the 68331's timers, serial port and front p
   `games/MicrowaveXT/export/My sounds/`: `all sounds.mid` (banks A and B), `my sounds.mid` (those that differ from the factory sounds) and in `single` each of
   these alone. Played to a Microwave II/XT, the first two store the sounds in their places and replace what is there; a single one goes to the edit buffer only.
 - Screen: the 2 x 40 character LCD and the LEDs of the front panel, waveform, spectrum, messages about saving. Not yet: front panel buttons and knobs, MIDI out not tested.
-- Tests: `sim/run_mw_cpu.sh` (CPU against Musashi, instruction by instruction), `sim/run_mw_dsp.sh` (DSP against gearmulator, bit by bit),
-  `sim/run_mw_flash.sh` (flash and sound file), `sim/run_mw_sys.sh` (whole core). Build: `PROJ=MicrowaveXT ./build.sh`. Details: [docs/MICROWAVE.md](docs/MICROWAVE.md).
+
+## Building and testing
+**Virus A:** `./build.sh` builds the core with Quartus 17 in docker; a result that misses the timing is not released (try `SEED=2 ./build.sh`).
+For the tests run `tools/setup_ref.sh` once (fetches gearmulator). `sim/run_cosim.sh`: DSP against gearmulator, instruction by instruction. `sim/run_core.sh 1.3`: sound of the whole
+core. `sim/run_files.sh [bank|knob|send|x|m]`: files, saving, knobs, MIDI output, SysEx, multi editing. `sim/run_multi.sh`, `sim/run_demo.sh`: multi mode, demo song. Details and history: [NOTES.md](NOTES.md).
+
+**Microwave II / XT:** build with `PROJ=MicrowaveXT ./build.sh`. `sim/run_mw_cpu.sh` (CPU against Musashi, instruction by instruction), `sim/run_mw_dsp.sh` (DSP against gearmulator, bit by bit),
+`sim/run_mw_flash.sh` (flash and sound file), `sim/run_mw_sys.sh` (whole core). Details: [docs/MICROWAVE.md](docs/MICROWAVE.md).
 
 ## Licence and credits
-GPL version 3, see [LICENSE](LICENSE). Written by Sven Killig with Claude (Anthropic). Without gearmulator by The Usual Suspects this core would not exist: it was the reference for all tests, and the instruction
+GPL version 3, see [LICENSE](LICENSE). Written by Sven Killig with Claude (Anthropic). Without gearmulator by The Usual Suspects these cores would not exist: it was the reference for all tests, and the instruction
 table and the LCD font are taken from it. `sys/` is the MiSTer framework. Access, Virus, Waldorf and Microwave are trademarks of their owners; this project is not connected with them.
