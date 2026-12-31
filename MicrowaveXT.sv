@@ -40,8 +40,8 @@ localparam CONF_STR = {
 	"R[12],Demo song on/off;",
 	"-;",
 	"O[3],Mode,Single,Multi;",
-	"T[1],Next program;",
-	"T[2],Previous program;",
+	"T[1],Next program/multi;",
+	"T[2],Previous program/multi;",
 	"T[4],Next bank;",
 	"O[8:5],Program change channel,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16;",
 	"O[10:9],Knobs,Direct,No jump,Relative 1/127,Relative 65/63;",
@@ -139,7 +139,7 @@ uart_rx #(.CLK_HZ(72_000_000)) uart_usb (.clk(clk_sys), .rst(core_rst), .rx(UART
 uart_rx #(.CLK_HZ(72_000_000)) uart_port (.clk(clk_sys), .rst(core_rst), .rx(up_rx), .data(ud[1]), .valid(uv[1]));
 midi_merge2 #(.CLK_HZ(72_000_000)) midi_in (.clk(clk_sys), .rst(core_rst), .in_valid(uv), .in_data(ud), .out_valid(u_valid), .out_data(u_data));
 
-// sound selection: gamepad, keyboard (arrows, page up/down, B) and OSD become bank select + program change; the mode from the OSD is sent
+// sound selection: gamepad, keyboard (arrows, page up/down, B) and OSD become bank select + program change, in multi mode turns of the dial; the mode from the OSD is sent
 // as a mode dump when it changes and once after the firmware has started
 reg [4:1] trg;
 reg       trg11;
@@ -179,13 +179,13 @@ end
 wire user_bank = bank_btn | (status[4] & ~trg[4]);
 mw_demo #(.CLK_HZ(72_000_000)) mw_demo (
 	.clk(clk_sys), .rst(core_rst), .ready(boot_t == 29'h1fffffff), .toggle((status[12] & ~trg12) | (kd & ~kd_q)), .other(step_valid | user_bank | mode_send),
-	.multi_mode(status[3]), .lcd(lcd_demo), .on(demo_on), .buttons(demo_btn), .dial(demo_dial), .dial_taken(enc_taken[4]),
+	.multi_mode(status[3]), .turn_valid(step_valid & status[3]), .turn(step), .lcd(lcd_demo), .on(demo_on), .buttons(demo_btn), .dial(demo_dial), .dial_taken(enc_taken[4]),
 	.single(demo_single), .multi(demo_multi), .prog(demo_prog)
 );
 mw_midi #(.CLK_HZ(72_000_000)) mw_midi (
 	.clk(clk_sys), .rst(core_rst), .in_valid(u_valid), .in_data(u_data), .fw_valid(rx_valid), .fw_data(rx_data),
 	.fw_tx_valid(tx_valid), .fw_tx_data(tx_data), .out_valid(mo_valid), .out_data(mo_data),
-	.step_valid(step_valid | demo_prog), .step(step_valid ? step : 8'd0), .bank_next(user_bank), .single((mode_send & ~status[3]) | demo_single), .multi((mode_send & status[3]) | demo_multi),
+	.step_valid((step_valid & ~status[3]) | demo_prog), .step(step_valid ? step : 8'd0), .bank_next(user_bank & ~status[3]), .single((mode_send & ~status[3]) | demo_single), .multi((mode_send & status[3]) | demo_multi),
 	.channel(status[8:5]), .knob_mode(status[10:9]),
 	.save(save_req), .multi_mode(status[3] | demo_on), .lcd_loc, .ev_multi, .ev_fail, .ev_sent
 );

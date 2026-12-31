@@ -2,12 +2,15 @@
 // mode, multi mode, then the big dial to multi 003. The dial is accelerated by the firmware, so single steps are made until the display shows 003;
 // the song starts when 003 is reached by turning. End: Play + Power again, then the mode and the program from before are sent.
 // Ends by itself with the song, and with every program or mode change (other).
+// Outside of the demo mode the dial selects the multis: turn_valid adds steps, the firmware gets them with its next look at the dial.
 module mw_demo #(parameter int CLK_HZ = 72_000_000) (
 	input  logic        clk, rst,
 	input  logic        ready,                // the firmware has started
 	input  logic        toggle,               // one clock pulses
 	input  logic        other,
 	input  logic        multi_mode,           // mode to return to
+	input  logic        turn_valid,           // one clock pulse: turn the dial by this many steps
+	input  logic [7:0]  turn,                 // signed
 	input  logic [31:0] lcd,                  // characters 2, 14, 15, 16: "D002" of "  Demo Multi  002"
 	output logic        on,
 	output logic [6:0]  buttons,
@@ -21,6 +24,8 @@ module mw_demo #(parameter int CLK_HZ = 72_000_000) (
 	logic [$clog2(CLK_HZ / 100)-1:0] pre;
 	logic       leave, moved, title;
 	logic [7:0] tries;
+	logic signed [7:0] pend;                  // steps that wait, so that the dial changes only right after it was read
+	wire signed [8:0] sum = 9'(pend) + 9'(signed'(turn));
 	wire        isnum = lcd[31:24] == "D" && lcd[23:20] == 4'h3 && lcd[15:12] == 4'h3 && lcd[7:4] == 4'h3;
 	wire        at3   = lcd[23:0] == "003";
 	wire        above = lcd[19:16] != 4'd0 || lcd[11:8] != 4'd0 || lcd[3:0] > 4'd3;
@@ -32,6 +37,11 @@ module mw_demo #(parameter int CLK_HZ = 72_000_000) (
 		pre <= tick ? ($clog2(CLK_HZ / 100))'(CLK_HZ / 100 - 1) : pre - 1'd1;
 		if (tick && ms != 7'd0) ms <= ms - 7'd1;
 		if (dial_taken) dial <= 8'd0;
+		if (on || !ready) pend <= 8'sd0;
+		else begin
+			if (dial_taken) begin dial <= pend; pend <= turn_valid ? signed'(turn) : 8'sd0; end
+			else if (turn_valid) pend <= sum > 9'sd100 ? 8'sd100 : sum < -9'sd100 ? -8'sd100 : 8'(sum);
+		end
 		if (on && st < BACK && !leave && (toggle || other)) begin leave <= 1'b1; if (st == PLAY || st == TURN) ms <= 7'd0; end
 		case (st)
 			IDLE: if (toggle && ready) begin st <= KEY1; leave <= 1'b0; moved <= 1'b0; title <= 1'b0; tries <= 8'd0; ms <= 7'd15; buttons <= 7'b0000001; end
@@ -64,6 +74,6 @@ module mw_demo #(parameter int CLK_HZ = 72_000_000) (
 			SEL: if (go) st <= IDLE;
 			default: st <= IDLE;
 		endcase
-		if (rst) begin st <= IDLE; ms <= 7'd0; pre <= '0; buttons <= 7'd0; dial <= 8'd0; leave <= 1'b0; moved <= 1'b0; title <= 1'b0; tries <= 8'd0; end
+		if (rst) begin st <= IDLE; ms <= 7'd0; pre <= '0; buttons <= 7'd0; dial <= 8'd0; pend <= 8'sd0; leave <= 1'b0; moved <= 1'b0; title <= 1'b0; tries <= 8'd0; end
 	end
 endmodule

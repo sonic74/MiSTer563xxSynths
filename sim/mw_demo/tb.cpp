@@ -1,6 +1,8 @@
 // mw_demo against a simple model of the front panel (display 0.3 s late, dial steps, song starts when 003 is reached by turning)
 #include <cstdio>
 #include <cstring>
+#include <cstdlib>
+#include <algorithm>
 #include <string>
 #include "Vmw_demo.h"
 #include "verilated.h"
@@ -29,6 +31,15 @@ int main()
 	go("multi 002, stopped after 10 s", 2, false, 100000, 0, 0, true); go("multi 001, program change", 1, false, 100000, 1, 0, true); go("already at 003", 3, false, 100000, 0, 0, true);
 	go("multi 020", 20, false, 300000, 0, 0, true); go("multi 128", 128, false, 1200000, 0, 0, true); go("song ends", 2, false, -1, 0, 150000, true); go("back to multi mode", 2, true, 100000, 0, 0, true);
 	go("stopped during the start (0.1 s)", 2, false, 1000, 0, 0, false); go("stopped in the mode change", 2, false, 12000, 1, 0, false);
+	// program keys in multi mode: random steps at random times, also while the dial is being read; the multi number must follow exactly
+	T.rst = 1; for(int i = 0; i < 5; ++i) tick(); T.rst = 0; T.multi_mode = 1; T.ready = 1; long want = 0, got = 0, maxd = 0; srand(1);
+	for(int i = 0; i < 2000000; ++i)
+	{
+		T.turn_valid = rand() % 300 == 0; const int d[] = {1, -1, 10, -10}; const int s = d[rand() & 3]; T.turn = uint8_t(s); if(T.turn_valid) want += s;
+		T.dial_taken = i % 200 == 0; if(T.dial_taken) got += int8_t(T.dial); maxd = std::max(maxd, labs(want - got)); T.clk = 1; T.eval(); T.clk = 0; T.eval();
+	}
+	T.turn_valid = 0; for(int i = 0; i < 1000; ++i) { T.dial_taken = i % 200 == 0; if(T.dial_taken) got += int8_t(T.dial); T.clk = 1; T.eval(); T.clk = 0; T.eval(); }
+	printf("dial by keys: wanted %ld, turned %ld  %s\n", want, got, want == got && !T.on ? "OK" : "WRONG"); bad += want != got || T.on;
 	T.ready = 0; for(int i = 0; i < 5; ++i) tick(); tick(true); for(int i = 0; i < 5000; ++i) tick(); printf("firmware not started: %s\n", T.on ? "WRONG" : "OK"); bad += T.on;
 	puts(bad ? "FAILED" : "all OK"); return bad != 0;
 }

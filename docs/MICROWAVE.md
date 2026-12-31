@@ -178,3 +178,9 @@ rtl/cpu32/cpu32.sv + cpu32_exec.svh, own core. `sim/run_mw_cpu.sh [instructions]
 - Umlauts in the credits (Müller, Düren, Fornoff, Hüttner) are HD44780 codes ($f5 = ü): rtl/mw/lcd_font_256.svh has all 256 characters (tools/gen/gen_lcd.py).
   The first build (2026-12-30) showed no normal text on the hardware: the table was in two initial blocks, Quartus uses only one per memory and sets the rest to 0; the simulation
   runs both. build.sh now refuses memories with missing contents. Second build: 35.5 K ALMs, 518 M10K, timing met with seeds 1-3 (seed 2: 0.37 ns); on the MiSTer as MicrowaveXT_20261231, user content 2026-12-31.
+
+### 9. Selecting multis with the keys
+- Program changes select multis only if the global parameter 5 (program change mode) is not 0 (`F0 3E 0E 00 24 05 01 F7`; the factory setting is 0), and then on every channel.
+  Multi recall (`41`) does nothing. So the program keys turn the big dial (encoder 4) in multi mode instead, in rtl/mw/mw_demo.sv: relative to the multi on the display, no setting changed.
+  In gearmulator the number followed exactly for steps of 1 and 10, 0.06 to 0.5 s apart (no acceleration there). Steps wait until the dial was read, so none gets lost.
+- Whole core with the firmware: `MULTI=1.8 STEPS="2.5:1 2.9:1 3.05:1 3.5:10 3.9:-1 4.3:-10" sim/run_mw_sys.sh 4.8`: 002 003 005 015 014 004; single mode as before. Not tried on hardware yet.

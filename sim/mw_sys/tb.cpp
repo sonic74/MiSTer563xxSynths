@@ -57,6 +57,10 @@ int main(int argc, char** argv)
 	{
 		T.u_valid = 0; T.single = (cyc == 288000000) && getenv("SINGLE");
 		if(!midi.empty() && cyc >= nextMidi && cyc >= uint64_t(midi.front().first * 72e6)) { T.u_valid = 1; T.u_data = midi.front().second; midi.pop_front(); nextMidi = cyc + 23040; }
+		// MULTI=seconds: multi mode from then on; STEPS="seconds:steps ...": program keys
+		static const double multiAt = getenv("MULTI") ? atof(getenv("MULTI")) : 1e9; T.multi_mode = cyc >= uint64_t(multiAt * 72e6); T.multi = cyc == uint64_t(multiAt * 72e6);
+		static std::vector<std::pair<uint64_t, int>> steps = [] { std::vector<std::pair<uint64_t, int>> r; if(const char* d = getenv("STEPS")) { double x; int s, c; while(sscanf(d, " %lf:%d%n", &x, &s, &c) == 2) { r.push_back({uint64_t(x * 72e6), s}); d += c; } } return r; }();
+		T.step_valid = 0; for(auto& x : steps) if(cyc == x.first) { T.step_valid = 1; T.step = uint8_t(x.second); printf("%.3f s STEP %d\n", cyc / 72e6, x.second); }
 		T.save = cyc == uint64_t(saveAt * 72e6);
 		// DEMO="seconds seconds ...": demo song on / off
 		static std::vector<uint64_t> demoAt = [] { std::vector<uint64_t> r; if(const char* d = getenv("DEMO")) for(char* e; ; d = e) { const double x = strtod(d, &e); if(e == d) break; r.push_back(uint64_t(x * 72e6)); } return r; }();

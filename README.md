@@ -128,21 +128,22 @@ Single sounds and multis, 10 voices, no voice expansion.
 ### Playing
 | Key | Gamepad | Function |
 |---|---|---|
-| left / right | left / right | previous / next program |
+| left / right | left / right | previous / next program or multi |
 | up / down, page up / down | up / down | program +10 / -10 |
-| B | definable | other bank |
+| B | definable | other bank (single mode) |
 | S | definable | save the sound |
 | D | - | demo song on / off (also in the OSD) |
 
 - Stereo output (the synthesizer's main output) at the usual MiSTer audio outputs. Notes, controllers, pitch bend, program change; bank select is CC 32 (0 = A, 1 = B).
 - Controllers are those of the Microwave XT, e.g. 50 cutoff, 56 resonance, 57 volume. `tools/Native Instruments/Microwave XT.nckk` is a Komplete Kontrol template with 13 pages of knobs.
-- OSD *Program change channel*: the MIDI channel on which keys, gamepad and OSD select programs; it should be the one the synthesizer receives on.
+- OSD *Program change channel*: the MIDI channel on which keys, gamepad and OSD select programs in single mode; it should be the one the synthesizer receives on.
 - Display: the original's LCD with 2 x 40 characters, written by the firmware itself, and the LEDs of the front panel. Below: waveform (left cyan, right orange), spectrum, and messages about saving.
 - Red background: wrong ROM file. Dark yellow: no ROM file.
 
 ### Multi mode
 OSD *Mode: Multi* switches the firmware to multi mode, where each instrument of a multi has its own sound and MIDI channel. All share the 10 voices.
-The keys, the gamepad and program changes select sounds in single mode only; in multi mode the multi has to be set up by an editor over MIDI (SysEx). Multis cannot be saved from the OSD.
+The keys, the gamepad and the OSD then select the 128 multis; the core turns the big dial of the original for this. Most of the factory multis are empty ones called "Init Multi".
+Program changes from outside select multis only if the synthesizer's global program change mode is set to that, as in the original. To set up a multi you need an editor (SysEx); multis cannot be saved from the OSD.
 
 ### Demo song
 The original firmware's demo song (2 minutes, by Holger Steinbrink), with its credits on the display. *Demo song on/off* or key D starts and stops it, another program or the end of the song stop it, too. Afterwards the
@@ -181,7 +182,7 @@ All messages go to the original firmware, so an editor or librarian for the Micr
 Waldorf's sound collections are MIDI files with such dumps and can be played to the core; most of them **replace the sounds** in banks A and B, so choose a separate sound file first.
 
 ### Limits
-Not implemented: the buttons and knobs of the front panel, the voice expansion, audio inputs, the second output, selecting and saving multis at the core.
+Not implemented: the buttons and knobs of the front panel, the voice expansion, audio inputs, the second output, editing and saving multis at the core.
 
 ## Building and testing
 **Virus A:** `./build.sh` builds the core with Quartus 17 in docker; a result that misses the timing is not released (try `SEED=2 ./build.sh`).
