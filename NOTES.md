@@ -136,7 +136,9 @@
       This found a DSP bug: ADD/SUB #long did not sign-extend the immediate (only CMP did); negative ones occur at two places of the Virus OS, not in the Microwave's. Fixed
       in dsp56k_uop.svh; multis 0, 10 (50M instructions) and 3, 6, 9, 17, 20, 22 (30M) without a difference.
       sim/core/coretb: EVENTS=file, WLOG=file; sim/sys/replay plays the logged words on gearmulator's DSP (demo song: bit-identical for the first 3 s, then single words fall into other blocks).
-- [ ] Ideas: receive single dumps over MIDI (same parser), SysEx, user port MIDI, UI.
+- [x] MIDI at the user port, both cores: rtl/midi_merge2.sv puts two inputs together, message by message (running status, SysEx, real time, 0.3 s timeout). Pins checked in the sources of
+      AtariST, Minimig, ao486 (sys/mt32pi.sv: midi_rx = USER_IN[0] without an mt32-pi, USER_OUT[1] = midi_tx). Test: sim/run_merge2.sh, PORT2=1 sim/core/coretb (bit-identical).
+- [ ] Ideas: receive single dumps over MIDI (same parser), SysEx, UI.
 - Test bench pitfalls: pgrep -f in a wait loop matches itself; peripheral reads behind a REP (fixed in cosim.cpp).
 - [ ] Older notes:: reference run of Virus A in interpreter; memory heat map, opcode histogram,
       cycles/sample; later instruction traces for RTL compare

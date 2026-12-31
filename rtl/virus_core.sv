@@ -5,7 +5,7 @@ module virus_core #(parameter int CLK_HZ = 72_000_000) (
 	output logic [17:0] rom_addr,
 	input  logic        rom_ack,
 	input  logic [23:0] rom_data,
-	input  logic        midi_rx,
+	input  logic        midi_rx, midi_rx2,   // two inputs: USB (Linux) and user port
 	input  logic [4:0]  midi_channel,
 	input  logic        step_valid,
 	input  logic [7:0]  step,
@@ -43,7 +43,10 @@ module virus_core #(parameter int CLK_HZ = 72_000_000) (
 	output logic        audio_strobe
 );
 	logic [7:0]  md; logic mv;
-	uart_rx #(.CLK_HZ(CLK_HZ)) uart (.clk, .rst, .rx(midi_rx), .data(md), .valid(mv));
+	logic [7:0]  ud [2]; logic [1:0] uv;
+	uart_rx #(.CLK_HZ(CLK_HZ)) uart (.clk, .rst, .rx(midi_rx), .data(ud[0]), .valid(uv[0]));
+	uart_rx #(.CLK_HZ(CLK_HZ)) uart2 (.clk, .rst, .rx(midi_rx2), .data(ud[1]), .valid(uv[1]));
+	midi_merge2 #(.CLK_HZ(CLK_HZ)) midi_in (.clk, .rst, .in_valid(uv), .in_data(ud), .out_valid(mv), .out_data(md));
 	assign midi_activity = mv;
 
 	logic        dsp_rst, h_we, rx_wr, rx_full, tx_rd, tx_empty;

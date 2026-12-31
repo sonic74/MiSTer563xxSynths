@@ -14,7 +14,6 @@ module emu
 	`include "sys/emu_ports.vh"
 );
 assign ADC_BUS  = 'Z;
-assign USER_OUT = '1;
 assign {UART_RTS, UART_DTR} = '1;
 assign {SD_SCK, SD_MOSI, SD_CS} = 'Z;
 assign {SDRAM_DQ, SDRAM_A, SDRAM_BA, SDRAM_CLK, SDRAM_CKE, SDRAM_DQML, SDRAM_DQMH, SDRAM_nWE, SDRAM_nCAS, SDRAM_nRAS, SDRAM_nCS} = 'Z;
@@ -46,6 +45,7 @@ localparam CONF_STR = {
 	"T[4],Next bank;",
 	"O[8:5],Program change channel,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16;",
 	"O[10:9],Knobs,Direct,No jump,Relative 1/127,Relative 65/63;",
+	"O[14],User port,Off,MIDI in/out;",
 	"O[13],Video,31 kHz (VGA/HDMI),15 kHz interlaced;",
 	"-;",
 	"R[0],Reset;",
@@ -58,6 +58,10 @@ wire clk_sys, pll_locked;
 pll pll (.refclk(CLK_50M), .rst(1'b0), .outclk_0(clk_sys), .locked(pll_locked));
 
 wire [127:0] status;
+// MIDI at the user port, pins as in other cores (Atari ST, Minimig, ao486): in = USER_IN[0] (D+), out = USER_OUT[1] (D-). Off: all pins released
+wire up_midi = status[14];
+assign USER_OUT = {5'h1f, up_midi ? UART_TXD : 1'b1, 1'b1};
+wire up_rx = USER_IN[0] | ~up_midi;
 wire   [1:0] buttons;
 wire  [31:0] joystick_0;
 wire  [10:0] ps2_key;
@@ -129,7 +133,11 @@ wire       rx_valid, tx_valid;
 wire [7:0] rx_data, tx_data;
 wire       u_valid;
 wire [7:0] u_data;
-uart_rx #(.CLK_HZ(72_000_000)) midi_in (.clk(clk_sys), .rst(core_rst), .rx(UART_RXD), .data(u_data), .valid(u_valid));
+wire [7:0] ud [2];
+wire [1:0] uv;
+uart_rx #(.CLK_HZ(72_000_000)) uart_usb (.clk(clk_sys), .rst(core_rst), .rx(UART_RXD), .data(ud[0]), .valid(uv[0]));
+uart_rx #(.CLK_HZ(72_000_000)) uart_port (.clk(clk_sys), .rst(core_rst), .rx(up_rx), .data(ud[1]), .valid(uv[1]));
+midi_merge2 #(.CLK_HZ(72_000_000)) midi_in (.clk(clk_sys), .rst(core_rst), .in_valid(uv), .in_data(ud), .out_valid(u_valid), .out_data(u_data));
 
 // sound selection: gamepad, keyboard (arrows, page up/down, B) and OSD become bank select + program change; the mode from the OSD is sent
 // as a mode dump when it changes and once after the firmware has started

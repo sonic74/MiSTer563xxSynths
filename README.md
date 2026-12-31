@@ -62,8 +62,12 @@ both ends; parameters with few settings use the whole knob. *Relative 1/127* and
 *Send sound* in the OSD sends the current sound as a SysEx single dump of the edit buffer. The core also answers dump requests (`F0 00 20 33 01 <device> 30 <bank> <program> F7`,
 always with the current sound). With *MIDI out: Sound changes* every newly selected sound is sent, after bank select and program change if it was selected at the core.
 
+## MIDI at the user port
+Both cores: OSD *User port: MIDI in/out*, for a MIDI interface board at MiSTer's user port. MIDI in is D+ (`USER_IO[0]`), MIDI out is D- (`USER_IO[1]`), as in the Atari ST, Minimig and ao486 cores.
+USB and the user port work at the same time. MIDI in needs an optocoupler and 3.3 V levels: **never connect a MIDI socket directly**. Switched off (default) the port is not used. Not tried on hardware yet.
+
 ## Limits
-Not implemented: editing and saving multis, SysEx input over MIDI (load files instead), the vocoder's and other audio inputs, outputs 2 and 3, saving arpeggiator changes, MIDI on the user port.
+Not implemented: editing and saving multis, SysEx input over MIDI (load files instead), the vocoder's and other audio inputs, outputs 2 and 3, saving arpeggiator changes.
 
 ## Building and testing
 `./build.sh` builds the core with Quartus 17 in docker; a result that misses the timing is not released (try `SEED=2 ./build.sh`).

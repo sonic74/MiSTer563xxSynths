@@ -14,7 +14,6 @@ module emu
 	`include "sys/emu_ports.vh"
 );
 assign ADC_BUS  = 'Z;
-assign USER_OUT = '1;
 assign {UART_RTS, UART_DTR} = '1;
 assign {SD_SCK, SD_MOSI, SD_CS} = 'Z;
 assign {SDRAM_DQ, SDRAM_A, SDRAM_BA, SDRAM_CLK, SDRAM_CKE, SDRAM_DQML, SDRAM_DQMH, SDRAM_nWE, SDRAM_nCAS, SDRAM_nRAS, SDRAM_nCS} = 'Z;
@@ -47,6 +46,7 @@ localparam CONF_STR = {
 	"R[14],Demo song on/off;",
 	"O[10:9],Knobs,Direct,No jump,Relative 1/127,Relative 65/63;",
 	"O[7:3],MIDI channel,Omni,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16;",
+	"O[16],User port,Off,MIDI in/out;",
 	"O[13],Video,31 kHz (VGA/HDMI),15 kHz interlaced;",
 	"-;",
 	"R[0],Reset;",
@@ -59,6 +59,10 @@ wire clk_sys, pll_locked;
 pll pll (.refclk(CLK_50M), .rst(1'b0), .outclk_0(clk_sys), .locked(pll_locked));
 
 wire [127:0] status;
+// MIDI at the user port, pins as in other cores (Atari ST, Minimig, ao486): in = USER_IN[0] (D+), out = USER_OUT[1] (D-). Off: all pins released
+wire up_midi = status[16];
+assign USER_OUT = {5'h1f, up_midi ? UART_TXD : 1'b1, 1'b1};
+wire up_rx = USER_IN[0] | ~up_midi;
 wire   [1:0] buttons;
 wire  [31:0] joystick_0;
 wire  [10:0] ps2_key;
@@ -144,7 +148,7 @@ end
 virus_core #(.CLK_HZ(72000000)) virus_core (
 	.clk(clk_sys), .rst(core_rst),
 	.rom_req, .rom_addr, .rom_ack, .rom_data,
-	.midi_rx(UART_RXD), .midi_channel(status[7:3]),
+	.midi_rx(UART_RXD), .midi_rx2(up_rx), .midi_channel(status[7:3]),
 	.step_valid, .step, .bank_next, .user_count, .user_loaded,
 	.eb_wr, .eb_addr, .eb_data, .eb_raddr, .eb_q, .midi_out(status[11]), .send_req(status[12] & ~trg[12]), .midi_tx(UART_TXD), .knob_mode, .save_req, .demo_req, .demo(), .multi_mode(status[15]), .multi, .multi_no, .save, .save_new, .save_slot, .bank_busy, .save_copied, .save_done, .save_done_new, .save_result, .saved_slot, .save_digits, .my_count, 
 	.program_no, .edited, .program_name, .program_ver,

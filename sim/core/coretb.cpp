@@ -18,7 +18,8 @@ int main(int argc, char** argv)
 	const uint64_t maxFrames = uint64_t(atof(argv[3]) * 46875);
 	auto& T = *new Vvirus_core; std::vector<int32_t> wav;
 	auto tick = [&] { T.clk = 1; T.eval(); T.clk = 0; T.eval(); };
-	T.rst = 1; T.midi_rx = 1; T.midi_channel = 0; for(int i = 0; i < 20; ++i) tick(); T.rst = 0;
+	T.rst = 1; T.midi_rx = T.midi_rx2 = 1; static const bool port2 = getenv("PORT2");   // PORT2: MIDI at the user port
+	 T.midi_channel = 0; for(int i = 0; i < 20; ++i) tick(); T.rst = 0;
 	const int bit = 72000000 / 31250; std::deque<int> bits; int bcnt = 0, lat = 0; uint64_t frames = 0; int prog = -1; bool run = false;
 	auto send = [&](std::initializer_list<int> m) { for(int b : m) { bits.push_back(0); for(int i = 0; i < 8; ++i) bits.push_back((b >> i) & 1); bits.push_back(1); } };
 	const bool getenv_events = getenv("EVENTS"); T.multi_mode = 0;
@@ -26,7 +27,7 @@ int main(int argc, char** argv)
 	{
 		T.rom_ack = 0;
 		if(T.rom_req) { if(++lat == 40) { T.rom_ack = 1; T.rom_data = rom[T.rom_addr] & 0xffffff; lat = 0; } } else lat = 0;
-		if(++bcnt == bit) { bcnt = 0; if(bits.empty()) T.midi_rx = 1; else { T.midi_rx = bits.front(); bits.pop_front(); } }
+		if(++bcnt == bit) { bcnt = 0; int b = 1; if(!bits.empty()) { b = bits.front(); bits.pop_front(); } (port2 ? T.midi_rx2 : T.midi_rx) = b; }
 		T.eval();
 		if(T.running && !run) { run = true; printf("running at frame %llu, cycle %llu\n", (unsigned long long)frames, (unsigned long long)cyc); }
 		if(T.program_no != prog) { prog = T.program_no; printf("frame %llu: program %d\n", (unsigned long long)frames, prog); }
