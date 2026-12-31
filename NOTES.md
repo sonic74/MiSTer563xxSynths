@@ -280,7 +280,6 @@ rtl/cpu32/cpu32.sv + cpu32_exec.svh, own core. `sim/run_mw_cpu.sh [instructions]
 - Timing met at 72 MHz (seed 1, 30.1 K ALMs, 490 M10K): the CPU32 steps on every second clock (multicycle paths in MicrowaveXT.sdc), the screen
   counts characters instead of dividing, DMA register writes reach the DMA one clock later. releases/MicrowaveXT_20261230.rbf.
 - **HARDWARE TEST 2026-12-30: plays** (core in _Other, boot.rom in games/MicrowaveXT, MIDI from a USB keyboard through MidiLink; user confirmed sound).
-  The MiSTer is reachable as MiSTer.speedport.ip (root, default password).
 - Open: buttons and encoders (mw_pic has the inputs), saving to flash (Am29F010 commands), MIDI out not tried, multi/single mode choice in the OSD,
   the whole-core simulation with the half rate CPU not rerun yet.
 - CPU32 at the full 72 MHz again: operand of the effective address registered (state ST_OPV), condition registered, register file writes one clock

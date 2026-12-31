@@ -11,7 +11,7 @@ unmodified on an FPGA implementation of the DSP, which was compared with the emu
 | DSP | Motorola DSP56303, 72 MHz | Motorola DSP56303, 72 MHz (81.92 MHz in the original) |
 | Controller | 8051 family (not Motorola); its tasks are done by own logic | Motorola MC68331 (CPU32) with timers and serial ports, runs the original program |
 | Sample rate | 46.875 kHz | 40 kHz |
-| Logic (ALMs, of 41,910) | 25,500 (61 %) | 35,700 (85 %) |
+| Logic (ALMs, of 41,910) | 25,500 (61 %) | 35,850 (86 %) |
 | Block RAM (M10K, of 553) | 522 (94 %) | 520 (94 %) |
 | DSP blocks (of 112) | 43 (38 %) | 52 (46 %) |
 
@@ -78,6 +78,7 @@ single mode only. Switching the mode or the multi stops all notes; back in singl
 
 **Editing:** choose a part with *Edit part*. The buttons and keys for programs then change this part instead of the multi: its sound, or what *Edit value* says (volume, MIDI channel, key range,
 transpose, detune, on/off). The lower LCD line shows the value, the number at its right is the part. Changes by program change, bank select and SysEx parameter changes count, too. *Edit part: Off* goes back to choosing multis.
+Editing and saving multis is tested in simulation only, not on hardware yet.
 
 **Saving:** select an empty or existing multi bank (*My multi bank*, 64 KB `.syx` like the sound bank). *Save sound/multi* takes the next free place (bank letter U, behind the 128 of the original), a multi
 from this bank is **overwritten**. A multi contains only bank and number of its sounds: an edited sound has to be saved in the sound bank first and then chosen for the part, and the sound bank must be selected
@@ -116,7 +117,7 @@ always with the current sound). With *MIDI out: Sound changes* every newly selec
 | multi dump, edit buffer / bank A | plays at once, in multi mode / replaces the multi, as above |
 | parameter change, page A, B, C (`70`, `71`, `72`) | passed to the DSP; stored with *Save sound* if it is for the sound in single mode |
 
-Dumps with a wrong checksum are ignored. The play mode follows the last sound or multi received; the OSD option works again when it is changed.
+Tested in simulation only, not on hardware yet. Dumps with a wrong checksum are ignored. The play mode follows the last sound or multi received; the OSD option works again when it is changed.
 
 ### Limits
 Not implemented: the vocoder's and other audio inputs, outputs 2 and 3, saving arpeggiator changes.
@@ -221,7 +222,7 @@ the firmware then shows "[Dumping Sound ...]" on the display.
 What the firmware sends goes to MIDI out, for example its answers to an editor's dump requests. Not tried on hardware yet.
 
 ### Receiving sounds and changes over MIDI (SysEx)
-All messages go to the original firmware, so an editor or librarian for the Microwave II / XT should work as with the synthesizer. The messages used in the tests:
+All messages go to the original firmware, so an editor or librarian for the Microwave II / XT should work as with the synthesizer. The messages used in the tests (simulation only, not on hardware yet):
 
 | Message | Effect |
 |---|---|
@@ -233,7 +234,7 @@ All messages go to the original firmware, so an editor or librarian for the Micr
 Waldorf's sound collections are MIDI files with such dumps and can be played to the core; most of them **replace the sounds** in banks A and B, so choose a separate sound file first.
 
 ### Limits
-Not implemented: the buttons and knobs of the front panel, the voice expansion, audio inputs, the second output, editing and saving multis at the core.
+Not implemented: the knobs of the XT's front panel (use controllers), the voice expansion, audio inputs, the second output, editing and saving multis at the core.
 
 ## Building and testing
 **Virus A:** `./build.sh` builds the core with Quartus 17 in docker; a result that misses the timing is not released (try `SEED=2 ./build.sh`).
