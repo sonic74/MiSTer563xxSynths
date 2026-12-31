@@ -102,7 +102,7 @@ The same repository has a second core, `MicrowaveXT`: the original Microwave II 
 the DSP56303 of the Virus core, with the 68331's timers, serial port and front panel controller. Single sounds and multis, 10 voices, no voice expansion.
 - Firmware: the two EPROM halves interleaved as one file, `boot.rom`, copy to `games/MicrowaveXT/`,
   the core `MicrowaveXT_<date>.rbf` to `_Other/`. MIDI setup as above.
-- Control by MIDI: notes, controllers (Microwave XT controller numbers), program change, bank select CC 32. `tools/mister/Microwave XT.nckk` is a
+- Control by MIDI: notes, controllers (Microwave XT controller numbers), program change, bank select CC 32. `tools/Native Instruments/Microwave XT.nckk` is a
   Komplete Kontrol template with 13 pages of knobs. OSD: mode single / multi, next / previous program, next bank, the channel for program changes;
   gamepad and keyboard select programs as on the Virus core. OSD *Knobs*: direct, no jump, relative (as on the Virus core).
 - Saving: *Save sound* (OSD, gamepad *Select*, key S) stores the current single sound with all changes in the program it belongs to, **replacing** the sound there.

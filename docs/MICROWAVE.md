@@ -109,7 +109,7 @@ rtl/cpu32/cpu32.sv + cpu32_exec.svh, own core. `sim/run_mw_cpu.sh [instructions]
 - Sound selection: rtl/mw/mw_prog.sv (bank select CC 32 + program change, mode dump for single / multi from the OSD, sent once 4 s after the start),
   rtl/mw/mw_midi_merge.sv puts these between whole messages of the MIDI input, at MIDI speed, running status sent again (test sim/mw_merge).
   The firmware changes sounds by program change only in single mode (tools/xtload/xtprog.cpp); CC 32 selects bank A / B.
-- tools/mister/make_mw_nckk.py: Komplete Kontrol template from the Virus one, controller numbers from gearmulator's list (the firmware updates the DSP
+- tools/Native Instruments/make_mw_nckk.py: Komplete Kontrol template from the Virus one, controller numbers from gearmulator's list (the firmware updates the DSP
   for each of them; whether each one does what its name says is not checked).
 - Knob modes (OSD "Knobs": direct, no jump, relative 1/127, 65/63) with rtl/knob.sv of the Virus core: rtl/mw/mw_knobs.sv keeps the edit buffer
   (single dump `F0 3E 0E 00 00 20 00 F7`, requested 5 s after the start and 100 ms after each program change / bank select that reaches the firmware;
