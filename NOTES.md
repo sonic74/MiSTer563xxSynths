@@ -181,3 +181,7 @@ sim/run_video.sh: frame rebuilt from the sync signals equals the progressive one
 
 Hardware, 2026-12-31: `VirusA_multi_seed1` and `MicrowaveXT_port_seed2` start on the MiSTer, key D starts the demo songs, display, waveform and spectrum are right
 (pictures in the README). Still not tried on hardware: user port, SysEx reception, multi editing and saving.
+
+Virus firmware as .mid files (rtl/mid_rom.sv, file_store.sv): OSD entries "FC0" (boot.rom or .mid) and "FC1" (.mid). MiSTer remembers the chosen files and loads them at every start; with a file chosen
+under FC0 it does not load boot.rom by itself. The core recognises a .mid file by its first byte and the half by the sector numbers in it, checks every packet's checksum and the number of packets,
+and builds the ROM image (virus_host.sv) when both halves are there (0.05 s). Test: `sim/run_mid.sh boot.rom 1.mid 2.mid`; complete core: `MID1=.. MID2=.. sim/files/tb send`. Not tried on hardware yet.

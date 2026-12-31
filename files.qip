@@ -15,6 +15,7 @@ set_global_assignment -name SYSTEMVERILOG_FILE rtl/virus_host.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/virus_core.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/ddr_rom.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/preset_loader.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/mid_rom.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/file_store.sv
 set_global_assignment -name SEARCH_PATH rtl
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/interp8.sv

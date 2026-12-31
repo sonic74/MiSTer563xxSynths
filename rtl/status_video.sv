@@ -14,7 +14,7 @@ module status_video (
 	input  logic [127:0] ed_txt,
 	input  logic        msg_on,
 	input  logic [127:0] msg,                 // 16 characters, lower line
-	input  logic        running, rom_bad, rom_loaded, midi,
+	input  logic        running, rom_bad, rom_loaded, rom_need2, midi,
 	input  logic        cc_valid,
 	input  logic [6:0]  cc_num, cc_val,
 	input  logic        strobe,
@@ -61,7 +61,7 @@ module status_video (
 		end
 	end
 	wire [7:0] bank = 8'h41 + {4'd0, program_no[10:7]} + ((program_no[10:7] == 4'd10) ? 8'd10 : 8'd0) + (edited ? 8'h20 : 8'h00);   // A-J, U
-	wire [127:0] start_txt = rom_bad ? " wrong firmware!" : !rom_loaded ? "  no firmware!  " : "   starting...  ";
+	wire [127:0] start_txt = rom_bad ? " wrong firmware!" : !rom_loaded ? (rom_need2 ? "+ 2nd file, OSD " : "  no firmware!  ") : "   starting...  ";
 	logic [31:0] num;
 	always_comb begin
 		num = {bank, (d2 != 0) ? {8'h31, 4'h3, d1, 4'h3, d0} : (d1 != 0) ? {4'h3, d1, 4'h3, d0, 8'h20} : {4'h3, d0, 16'h2020}};

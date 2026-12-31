@@ -34,7 +34,8 @@ localparam CONF_STR = {
 	"VirusA;UART31250,MIDI;",
 	"-;",
 	"F2,MIDSYX,Load sounds;",
-	"F1,ROM,Load firmware;",
+	"FC0,ROMMID,Firmware;",
+	"FC1,MID,Firmware 2nd file;",
 	"-;",
 	"O[15],Play mode,Single,Multi;",
 	"SC0,SYX,My sound bank;",
@@ -87,7 +88,7 @@ hps_io #(.CONF_STR(CONF_STR), .VDNUM(2)) hps_io (
 	.ioctl_download(ioctl_download), .ioctl_index(ioctl_index), .ioctl_wr(ioctl_wr), .ioctl_addr(ioctl_addr), .ioctl_dout(ioctl_dout), .ioctl_wait(ioctl_wait)
 );
 
-wire        rom_loaded, rom_loading, user_loaded, user_failed;
+wire        rom_loaded, rom_loading, user_loaded, user_failed, mid_bad, mid_need2;
 wire [10:0] user_count;
 reg [1:0] rst_s;
 always @(posedge clk_sys) rst_s <= {rst_s[0], RESET | status[0] | buttons[1] | ~pll_locked};
@@ -136,7 +137,7 @@ sound_bank #(.DTYPE(8'h11), .NM(9'd11), .BASE(18'h3d000), .STRIDE(8'd86)) multi_
 file_store file_store (
 	.clk(clk_sys), .reset(~pll_locked),
 	.ioctl_download, .ioctl_wr, .ioctl_index, .ioctl_addr, .ioctl_dout, .ioctl_wait,
-	.rom_loading, .rom_loaded, .user_count, .user_loaded, .user_failed,
+	.rom_loading, .rom_loaded, .mid_bad, .mid_need2, .user_count, .user_loaded, .user_failed,
 	.bk_wr, .bk_addr, .bk_data, .bk_wait, .sx_req, .sx_addr, .sx_data, .sx_ack,
 	.req(rom_req), .addr(rom_addr), .ack(rom_ack), .data(rom_data),
 	.DDRAM_BUSY, .DDRAM_BURSTCNT, .DDRAM_ADDR, .DDRAM_DOUT, .DDRAM_DOUT_READY, .DDRAM_RD, .DDRAM_DIN, .DDRAM_BE, .DDRAM_WE
@@ -223,7 +224,7 @@ wire  [15:0] model = (program_ver < 6 || program_no >= 1280) ? "  " : (program_v
 status_video status_video (
 	.clk(clk_sys), .il(status[13]), .ce_pix(CE_PIXEL), .hs(VGA_HS), .vs(VGA_VS), .de(VGA_DE), .f1(VGA_F1), .r(VGA_R), .g(VGA_G), .b(VGA_B),
 	.program_no(multi ? {multi_no[7] ? 4'd10 : 4'd12, multi_no[6:0]} : program_no), .program_name, .edited(multi ? medited : edited), .model(ed_on ? ed_tag : multi ? "  " : model), .ed_on, .ed_txt, .midi_channel(multi ? 5'd0 : status[7:3]),   // bank letter M
-	 .msg_on(msg != 0), .msg(msg_text), .running(running && !core_rst), .rom_bad, .rom_loaded, .midi(midi_act), .cc_valid, .cc_num, .cc_val, .strobe, .l(out_l), .r_in(out_r)
+	 .msg_on(msg != 0), .msg(msg_text), .running(running && !core_rst), .rom_bad(rom_loaded ? rom_bad : mid_bad), .rom_need2(mid_need2), .rom_loaded, .midi(midi_act), .cc_valid, .cc_num, .cc_val, .strobe, .l(out_l), .r_in(out_r)
 );
 assign LED_USER = midi_act | ioctl_download;
 endmodule

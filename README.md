@@ -40,11 +40,11 @@ analog output with `vga_scaler=0`; HDMI deinterlaces). Test: `sim/run_video.sh`.
 In the test pieces the output of the whole core is bit-identical to gearmulator's.
 
 ### Installation
-1. You need the two `.mid` files of the firmware, OS 2.80.
-2. The core reads the firmware as one ROM image, `boot.rom` (layout: see `rtl/virus_host.sv`).
-   Multi mode and the demo song need a current `boot.rom` (older ones work for everything else).
-3. Copy to the SD card: the core `VirusA_<date>.rbf` to `_Other/`, `boot.rom` to `games/VirusA/`.
-4. Optional, for saving sounds: create an empty sound bank on the MiSTer, `head -c 65536 /dev/zero > "/media/fat/games/VirusA/My sounds 1.syx"`, and the same way one for multis, e.g. `My multis 1.syx`.
+1. Copy the core `VirusA_<date>.rbf` to `_Other/` on the SD card.
+2. Put the firmware into `games/VirusA/`: either a `boot.rom`, which is loaded by itself, or the `.mid` files. Choose these once in the OSD, one under *Firmware* and the other one under
+   *Firmware 2nd file* (in any order); MiSTer remembers them and loads them at every start. The firmware is not included.
+   Without multis and demo song, the `boot.rom` is an old one.
+3. Optional, for saving sounds: create an empty sound bank on the MiSTer, `head -c 65536 /dev/zero > "/media/fat/games/VirusA/My sounds 1.syx"`, and the same way one for multis, e.g. `My multis 1.syx`.
 
 ### Playing
 | Key | Gamepad | Function |
@@ -59,7 +59,7 @@ In the test pieces the output of the whole core is bit-identical to gearmulator'
 - Controllers are those of the Virus A, e.g. 40 cutoff, 42 resonance, 17 oscillator 1 shape. The display shows name and value.
 - Display, laid out like the original LCD: MIDI channel (blank: omni), bank and program (bank letter in lower case: changed and not saved), name.
   Right of it: Virus model if a sound was made for a newer one, MIDI lamp, output level. Below: waveform (left cyan, right orange) and spectrum (30 Hz - 20 kHz).
-- Red background: wrong ROM file. Dark yellow: no ROM file.
+- Red background: wrong firmware. Dark yellow: no firmware, or the second file is missing.
 
 ### Multi mode
 OSD *Play mode: Multi*. The programs are now the 128 multis of the original (bank letter M; 0 to 23 are finished ones, most of the others are empty templates called "Multi").

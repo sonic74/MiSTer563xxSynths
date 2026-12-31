@@ -10,7 +10,7 @@
 #include <sstream>
 #include "Vtop.h"
 #include "verilated.h"
-static Vtop& T = *new Vtop; static std::vector<uint64_t> mem(0x20000); static std::deque<std::pair<uint64_t, uint64_t>> dq; static uint64_t cyc, frames; static double energy; static std::deque<int> bits; static int bc, bad; static bool loaded, failed;
+static Vtop& T = *new Vtop; static std::vector<uint64_t> mem(0x40000); static std::deque<std::pair<uint64_t, uint64_t>> dq; static uint64_t cyc, frames; static double energy; static std::deque<int> bits; static int bc, bad; static bool loaded, failed;
 static std::vector<uint8_t> img(65536), img2(65536); static int sdd, writes2, mres = -1, mok, mbad;   // second file: multi bank
  static int sdst, sdw, sdi, wrfail, sddead, writes; static bool sdop; static int res = -1, bok, bbad;
 static std::vector<uint8_t> tx; static int txs, txt, txb, txerr;
@@ -31,7 +31,8 @@ static void tick()
 	rxtx(); sd(); if(T.msave_done) mres = T.msave_result; mok += T.mbank_ok; mbad += T.mbank_bad; if(T.save_done) res = T.save_result; bok += T.bank_ok; bbad += T.bank_bad;
 	T.DDRAM_BUSY = rand() % 4 == 0; T.DDRAM_DOUT_READY = !dq.empty() && dq.front().first <= cyc; T.DDRAM_DOUT = T.DDRAM_DOUT_READY ? dq.front().second : 0xbadbadbadbadbadull; if(T.DDRAM_DOUT_READY) dq.pop_front();
 	if(++bc == 2304) { bc = 0; if(bits.empty()) T.midi_rx = 1; else { T.midi_rx = bits.front(); bits.pop_front(); } }
-	T.eval(); const uint32_t a = T.DDRAM_ADDR & 0x1ffff; if((T.DDRAM_WE || T.DDRAM_RD) && (T.DDRAM_ADDR >> 17) != 0x300) { if(!bad++) puts("address outside of the region"); }
+	T.eval(); const uint32_t a = T.DDRAM_ADDR & 0x3ffff; static const bool mid = getenv("MID1");      // upper half: only the data of .mid files
+	 if((T.DDRAM_WE || T.DDRAM_RD) && (T.DDRAM_ADDR >> 18 != 0x180 || (a >> 17 && !mid))) { if(!bad++) puts("address outside of the region"); }
 	if(!T.DDRAM_BUSY && T.DDRAM_WE) for(int i = 0; i < 8; ++i) if(T.DDRAM_BE >> i & 1) mem[a] = (mem[a] & ~(0xffull << 8 * i)) | (T.DDRAM_DIN & (0xffull << 8 * i));
 	if(!T.DDRAM_BUSY && T.DDRAM_RD) dq.push_back({cyc + 5 + rand() % 30, mem[a]});
 	if(T.audio_strobe) { ++frames; const double s = (int32_t(T.audio_l << 8) >> 8) / 8388608.; energy += s * s; }
@@ -150,7 +151,7 @@ static void knobTest()
 int main(int argc, char** argv)
 {
 	std::map<std::string, std::vector<std::vector<uint32_t>>> ex; { std::ifstream f("sim/files/data/expect.txt"); std::string l; while(std::getline(f, l)) { std::istringstream s(l); std::string n; int c; s >> n >> c; auto& v = ex[n]; for(int i = 0; i < c; ++i) { std::getline(f, l); std::istringstream q(l); std::vector<uint32_t> w; uint32_t x; while(q >> std::hex >> x) w.push_back(x); v.push_back(w); } } }
-	T.midi_rx = 1; T.rst = 1; for(int i = 0; i < 20; ++i) tick(); T.rst = 0; file("releases/boot.rom", 0); while(!T.running) tick(); wait(1500); show("after start", 0, "Overture K"); if(argc > 1) { if(argv[1][0] == 'k') knobTest(); else if(argv[1][0] == 'x') sysexTest(); else if(argv[1][0] == 'm') multiTest(); else if(argv[1][0] == 's') sendTest(); else if(argv[1][0] == 'e') exportTest(argv[2]); else bankTest(); printf("%s\n", bad ? "ERRORS" : "all correct"); return bad; }
+	T.midi_rx = 1; T.rst = 1; for(int i = 0; i < 20; ++i) tick(); T.rst = 0; if(getenv("MID1")) { file(getenv("MID1"), 0); file(getenv("MID2"), 1); } else file("releases/boot.rom", 0); while(!T.running) tick(); wait(1500); show("after start", 0, "Overture K"); if(argc > 1) { if(argv[1][0] == 'k') knobTest(); else if(argv[1][0] == 'x') sysexTest(); else if(argv[1][0] == 'm') multiTest(); else if(argv[1][0] == 's') sendTest(); else if(argv[1][0] == 'e') exportTest(argv[2]); else bankTest(); printf("%s\n", bad ? "ERRORS" : "all correct"); return bad; }
 	auto load = [&](const char* n)
 	{
 		file(std::string("sim/files/data/") + n, 2); auto& e = ex[n]; size_t err = 0; for(size_t s = 0; s < e.size(); ++s) for(int w = 0; w < 86; ++w) { const uint32_t a = 0x18000 + s * 128 + w; err += (uint32_t(mem[a / 2] >> (a & 1 ? 32 : 0)) & 0xffffff) != e[s][w]; }
