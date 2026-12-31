@@ -10,9 +10,6 @@ unmodified on an FPGA implementation of the DSP, which was compared with the emu
 
 ## Before you start
 
-### Firmware
-**No firmware is included.** It is copyrighted by the manufacturers, so please do not ask for it here. Each core reads one file, `boot.rom`. The files stay on your computer and your SD card: **do not pass `boot.rom` on**.
-
 ### MIDI
 Connect a USB MIDI keyboard, start the core and set in the OSD's system page: *UART mode* MIDI, *MidiLink* USB, 31250 baud.
 
@@ -117,23 +114,63 @@ Single sounds and multis, 10 voices, no voice expansion.
 2. The core reads both interleaved as one file, `boot.rom`.
 3. Copy to the SD card: the core `MicrowaveXT_<date>.rbf` to `_Other/`, `boot.rom` to `games/MicrowaveXT/`.
 
-### Playing and saving
-- Control by MIDI: notes, controllers (Microwave XT controller numbers), program change, bank select CC 32. `tools/Native Instruments/Microwave XT.nckk` is a
-  Komplete Kontrol template with 13 pages of knobs. OSD: mode single / multi, next / previous program, next bank, the channel for program changes;
-  gamepad and keyboard select programs as on the Virus core. OSD *Knobs*: direct, no jump, relative (as on the Virus core).
-- Saving: *Save sound* (OSD, gamepad *Select*, key S) stores the current single sound with all changes in the program it belongs to, **replacing** the sound there.
-  Sounds sent by an editor over MIDI (SysEx) are stored as in the original. Everything is kept in a sound file of 98816 bytes on the SD card
-  (`boot.rom` is never changed). Create an empty one on the MiSTer,
-  `head -c 98816 /dev/zero > "/media/fat/games/MicrowaveXT/My sounds.sav"`, and choose it once under *My sounds* in the OSD; MiSTer remembers it.
-  It is an image of the synthesizer's sound memory, not SysEx. The core fills it with the factory sounds; an empty file brings these back. Do not pass the file on, it
-  contains Waldorf's sounds. The card is written only when something was stored. Multis cannot be saved from the OSD.
-- Demo song: OSD *Demo song on/off* or key D starts the one in the original firmware (2 minutes, by Holger Steinbrink). It ends by itself, with the same key, or when
-  another program is chosen; then the program from before is loaded again (**changes that were not saved are lost**).
-- Export: `tools/mister/microwave_export.sh` (copy it to `/media/fat/Scripts`, start it from the Scripts menu; or on a computer:
-  `microwave_export.sh "My sounds.sav" folder boot.rom`) writes standard MIDI files like those of the collections on Waldorf's website to
-  `games/MicrowaveXT/export/My sounds/`: `all sounds.mid` (banks A and B), `my sounds.mid` (those that differ from the factory sounds) and in `single` each of
-  these alone. Played to a Microwave II/XT, the first two store the sounds in their places and replace what is there; a single one goes to the edit buffer only.
-- Screen: the 2 x 40 character LCD and the LEDs of the front panel, waveform, spectrum, messages about saving. Not yet: front panel buttons and knobs, MIDI out not tested.
+### Playing
+| Key | Gamepad | Function |
+|---|---|---|
+| left / right | left / right | previous / next program |
+| up / down, page up / down | up / down | program +10 / -10 |
+| B | definable | other bank |
+| S | definable | save the sound |
+| D | - | demo song on / off (also in the OSD) |
+
+- Stereo output (the synthesizer's main output) at the usual MiSTer audio outputs. Notes, controllers, pitch bend, program change; bank select is CC 32 (0 = A, 1 = B).
+- Controllers are those of the Microwave XT, e.g. 50 cutoff, 56 resonance, 57 volume. `tools/Native Instruments/Microwave XT.nckk` is a Komplete Kontrol template with 13 pages of knobs.
+- OSD *Program change channel*: the MIDI channel on which keys, gamepad and OSD select programs; it should be the one the synthesizer receives on.
+- Display: the original's LCD with 2 x 40 characters, written by the firmware itself, and the LEDs of the front panel. Below: waveform (left cyan, right orange), spectrum, and messages about saving.
+- Red background: wrong ROM file. Dark yellow: no ROM file.
+
+### Multi mode
+OSD *Mode: Multi* switches the firmware to multi mode, where each instrument of a multi has its own sound and MIDI channel. All share the 10 voices.
+The keys, the gamepad and program changes select sounds in single mode only; in multi mode the multi has to be set up by an editor over MIDI (SysEx). Multis cannot be saved from the OSD.
+
+### Demo song
+The original firmware's demo song (2 minutes, by Holger Steinbrink), with its credits on the display. *Demo song on/off* or key D starts and stops it, another program or the end of the song stop it, too. Afterwards the
+program is loaded again: **unsaved changes are lost**.
+
+### Banks
+A and B, 128 programs each: factory sounds, which you can replace with your own. There are no further banks.
+
+### Saving and exporting sounds
+- Create an empty sound file on the MiSTer, `head -c 98816 /dev/zero > "/media/fat/games/MicrowaveXT/My sounds.sav"`, and choose it once under *My sounds* in the OSD; MiSTer remembers it.
+  The core fills it with the factory sounds; an empty file brings these back. Files of another size or content are not used. Without a sound file, saved sounds are lost when the core ends.
+- *Save sound* stores the sound with all changes in the program it belongs to, **replacing** the sound there. Single mode only.
+  The card is written only when something was stored, and the result is read back and compared. `boot.rom` is never changed.
+- **The sound file is not SysEx** but an image of the synthesizer's sound memory. Do not pass it on, it contains Waldorf's sounds.
+- To export, use the script `tools/mister/microwave_export.sh`. Start it from MiSTer's Scripts menu (copy it to `/media/fat/Scripts`) or on a computer: `microwave_export.sh "My sounds.sav" folder boot.rom`.
+  It writes MIDI files like those of Waldorf's own collections to `games/MicrowaveXT/export/My sounds/`: `all sounds.mid` (banks A and B), `my sounds.mid` (those that differ from the factory sounds) and
+  in `single` each of these alone. Played to a Microwave II / XT, the first two **replace the sounds in their places**; a single one goes to the edit buffer only.
+
+### Knobs
+OSD *Knobs* has the same modes as the Virus core: *Direct*, *No jump*, *Relative 1/127* and *Relative 65/63*. Except in *Direct*, the core asks the firmware for the sound after each program change;
+the firmware then shows "[Dumping Sound ...]" on the display.
+
+### MIDI output
+What the firmware sends goes to MIDI out, for example its answers to an editor's dump requests. Not tried on hardware yet.
+
+### Receiving sounds and changes over MIDI (SysEx)
+All messages go to the original firmware, so an editor or librarian for the Microwave II / XT should work as with the synthesizer. The messages used in the tests:
+
+| Message | Effect |
+|---|---|
+| sound dump, edit buffer (`F0 3E 0E <dev> 10 20 00 ...`) | plays at once, in single mode; *Save sound* stores it |
+| sound dump, bank A or B (`10 00 <prog>`, `10 01 <prog>`) | **replaces** the sound at this place, also in the sound file |
+| sound parameter change (`20`), multi parameter change (`21`) | changes the sound or the multi |
+| mode dump (`17 00`, `17 01`) | single / multi mode; the OSD does not follow |
+
+Waldorf's sound collections are MIDI files with such dumps and can be played to the core; most of them **replace the sounds** in banks A and B, so choose a separate sound file first.
+
+### Limits
+Not implemented: the buttons and knobs of the front panel, the voice expansion, audio inputs, the second output, selecting and saving multis at the core.
 
 ## Building and testing
 **Virus A:** `./build.sh` builds the core with Quartus 17 in docker; a result that misses the timing is not released (try `SEED=2 ./build.sh`).
@@ -144,5 +181,5 @@ core. `sim/run_files.sh [bank|knob|send|x|m]`: files, saving, knobs, MIDI output
 `sim/run_mw_flash.sh` (flash and sound file), `sim/run_mw_sys.sh` (whole core). Details: [docs/MICROWAVE.md](docs/MICROWAVE.md).
 
 ## Licence and credits
-GPL version 3, see [LICENSE](LICENSE). Written by Sven Killig with Claude (Anthropic). Without gearmulator by The Usual Suspects these cores would not exist: it was the reference for all tests, and the instruction
+GPL version 3, see [LICENSE](LICENSE). Written by Opus 5.6. Without gearmulator by The Usual Suspects these cores would not exist: it was the reference for all tests, and the instruction
 table and the LCD font are taken from it. `sys/` is the MiSTer framework. Access, Virus, Waldorf and Microwave are trademarks of their owners; this project is not connected with them.
