@@ -11,7 +11,7 @@ unmodified on an FPGA implementation of the DSP, which was compared with the emu
 | DSP | Motorola DSP56303, 72 MHz | Motorola DSP56303, 72 MHz (81.92 MHz in the original) |
 | Controller | 8051 family (not Motorola); its tasks are done by own logic | Motorola MC68331 (CPU32) with timers and serial ports, runs the original program |
 | Sample rate | 46.875 kHz | 40 kHz |
-| Logic (ALMs, of 41,910) | 24,700 (59 %) | 35,700 (85 %) |
+| Logic (ALMs, of 41,910) | 25,500 (61 %) | 35,700 (85 %) |
 | Block RAM (M10K, of 553) | 522 (94 %) | 520 (94 %) |
 | DSP blocks (of 112) | 43 (38 %) | 52 (46 %) |
 
