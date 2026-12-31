@@ -43,7 +43,7 @@ In the test pieces the output of the whole core is bit-identical to gearmulator'
 ### Installation
 1. Copy the core `VirusA_<date>.rbf` to `_Other/` on the SD card.
 2. Put the firmware, two `.mid` files, into `games/VirusA/`. Choose them once in the OSD, one under *Firmware* and the other one under *Firmware 2nd file* (in any order); MiSTer remembers
-   them and loads them at every start. The firmware is not included.
+   them and loads them at every start.
 3. Optional, for saving sounds: create an empty sound bank on the MiSTer, `head -c 65536 /dev/zero > "/media/fat/games/VirusA/My sounds 1.syx"`, and the same way one for multis, e.g. `My multis 1.syx`.
 
 ### Playing
