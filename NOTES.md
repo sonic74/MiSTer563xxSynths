@@ -374,4 +374,4 @@ rtl/cpu32/cpu32.sv + cpu32_exec.svh, own core. `sim/run_mw_cpu.sh [instructions]
 - Menu of Shift + Utility: dump sound, all sounds, all multis, waves, global, everything, controller data, system, Reorganize Memory, Randomize, Init Sound. The big dial scrolls, Shift + Utility confirms.
   A program change closes it, therefore the program keys turn the dial there (recognised by the first characters of the display).
 - Tests: sim/run_mw_panel.sh, whole core: KEYS (PS/2 codes) for sim/run_mw_sys.sh.
-- Installed 2026-12-31: seed 1, slack 0.160 ns, 35,850 ALMs (86 %), 520 M10K, 52 DSP. Keys, LED and level meter not confirmed on hardware yet.
+- Installed 2026-12-31: seed 1, slack 0.160 ns, 35,850 ALMs (86 %), 520 M10K, 52 DSP. Level meter seen on hardware (screenshots of the demo song), Randomizer by the keys tested on hardware (user).
