@@ -15,7 +15,9 @@ unmodified on an FPGA implementation of the DSP, which was compared with the emu
 | Block RAM (M10K, of 553) | 522 (94 %) | 520 (94 %) |
 | DSP blocks (of 112) | 43 (38 %) | 52 (46 %) |
 
-FPGA resources of the Cyclone V SE in the DE10-Nano, including the MiSTer framework. Firmware and sounds are in the DDR3 memory; no SDRAM module is needed.
+FPGA resources of the Cyclone V SE in the DE10-Nano, including the MiSTer framework.
+
+**No SDRAM module is needed:** firmware and sounds are in the DDR3 memory of the DE10-Nano, the memory of the DSP is in the FPGA.
 
 ## Before you start
 
