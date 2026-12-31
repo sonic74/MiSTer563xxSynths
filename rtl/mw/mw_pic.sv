@@ -11,7 +11,7 @@ module mw_pic (
 	output logic [3:0]  spi_rx_idx,
 	output logic [15:0] spi_rx_data,
 
-	input  logic [6:0]  buttons,          // pressed = 1: Play Store Recall Compare Undo Utility Power
+	input  logic [9:0]  buttons,          // pressed = 1: Play Store Recall Compare Undo Utility Power Glide FilterAmplifier Sync (the last three not in gearmulator)
 	input  logic [7:0]  enc [8],          // encoder movements since the last read (two's complement)
 	output logic [7:0]  enc_taken,        // the movements were read
 
@@ -34,7 +34,7 @@ module mw_pic (
 
 	function automatic logic [15:0] rxword(input logic [3:0] i);
 		logic [7:0] bt;
-		bt = ~{1'b0, buttons};
+		bt = ~{1'b0, buttons[6:0]};
 		case (i)
 			4'd0: rxword = 16'h004d;    // 'M'
 			4'd1: rxword = 16'h0057;    // 'W'
@@ -42,8 +42,8 @@ module mw_pic (
 			4'd3: rxword = {8'd0, enc[0]}; 4'd4: rxword = {8'd0, enc[1]}; 4'd5: rxword = {8'd0, enc[2]}; 4'd6: rxword = {8'd0, enc[3]};
 			4'd7: rxword = 16'h0038;
 			4'd8: rxword = {8'd0, enc[4]}; 4'd9: rxword = {8'd0, enc[5]}; 4'd10: rxword = {8'd0, enc[6]}; 4'd11: rxword = {8'd0, enc[7]};
-			4'd12: rxword = {8'd0, bt & 8'h3f};
-			4'd13: rxword = {8'd0, (bt >> 1) & 8'h20};
+			4'd12: rxword = {8'd0, buttons[8:7], bt[5:0]};         // the last three buttons are sent as 1 when pressed
+			4'd13: rxword = {10'd0, bt[6], buttons[9], 4'd0};
 			4'd14: rxword = 16'd255;
 			default: rxword = 16'h0078; // 'x'
 		endcase

@@ -31,7 +31,7 @@ module mw_core #(
 	output logic [7:0]  midi_tx_data,
 
 	// front panel
-	input  logic [6:0]  buttons,
+	input  logic [9:0]  buttons,
 	input  logic [7:0]  enc [8],
 	output logic [7:0]  enc_taken,
 	input  logic [6:0]  lcd_ra,

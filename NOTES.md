@@ -367,8 +367,11 @@ rtl/cpu32/cpu32.sv + cpu32_exec.svh, own core. `sim/run_mw_cpu.sh [instructions]
 - Whole core with the firmware: `MULTI=1.8 STEPS="2.5:1 2.9:1 3.05:1 3.5:10 3.9:-1 4.3:-10" sim/run_mw_sys.sh 4.8`: 002 003 005 015 014 004; single mode as before. Not tried on hardware yet.
 
 ### Front panel on the keyboard
-- rtl/mw/mw_panel.sv: Shift = button 0 (Play/Shift), F1-F6 = 1-6, U = 5, dials 0-3 and the big dial (4, through mw_demo). LED 0 = MIDI (green on the original), found with tools/xtload/xtpanel.cpp,
+- rtl/mw/mw_panel.sv: Shift = button 0 (Play/Shift), F1-F5 = 1-5, U = 5, dials 0-3 and the big dial (4, through mw_demo). LED 0 = MIDI (green on the original), found with tools/xtload/xtpanel.cpp,
   which operates the panel in gearmulator and prints display and LEDs.
+- Shift + Store: dial 3 (the fourth) chooses the place, dial 1 or the big dial what is stored (Sound, All Edits); Shift + Store confirms.
+- Three buttons of the XT that gearmulator does not have, found by inverting bits (xtpanel x<word>:<mask>); sent as 1 when pressed: word 12 bit 6 Glide (LED 11), bit 7 Filter Amplifier
+  (LEDs 12, 16, 17, 18 in turn: what the envelope dials at the addresses $58-$5F edit), word 13 bit 4 Osc 2 Sync (LED 4). Page LEDs: 1-3, 8, 9, 10. LEDs 7 and 15 are always on.
 - Menu of Shift + Utility: dump sound, all sounds, all multis, waves, global, everything, controller data, system, Reorganize Memory, Randomize, Init Sound. The big dial scrolls, Shift + Utility confirms.
   A program change closes it, therefore the program keys turn the dial there (recognised by the first characters of the display).
 - Tests: sim/run_mw_panel.sh, whole core: KEYS (PS/2 codes) for sim/run_mw_sys.sh.

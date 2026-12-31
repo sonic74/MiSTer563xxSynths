@@ -73,7 +73,8 @@ module mw_video (
 	// note: fq is looked up with the character of the previous clock (two pixel delay, the grid is shifted by two pixels)
 	wire dot = in2 && vis2 && cx2 < 4'd10 && fq[4 - cx2[3:1]];
 
-	// LEDs of the front panel: MIDI (0, green) left of the LCD, 1-12 as squares of 10 pixels every 15 pixels from x 80, y 93
+	// LEDs of the front panel: MIDI (0, green) left of the LCD, the others as squares of 10 pixels every 15 pixels from x 80, y 93:
+	// oscillator, filter, modulation, multi, utility, play page; Osc 2 Sync, Glide; envelope dials: Filter/Amplifier, Wave 1-4, Wave 5-8, Free
 	logic [4:0] ledn; logic [3:0] lx15;
 	always_ff @(posedge clk) if (ce_pix) begin
 		if (h == X0 - 10'd1) begin ledn <= 5'd1; lx15 <= 4'd0; end
@@ -81,6 +82,12 @@ module mw_video (
 		else lx15 <= lx15 + 4'd1;
 	end
 	wire in_led  = v >= 10'd93 && v < 10'd103 && h >= X0 && h < X0 + 10'd180 && lx15 < 4'd10;
+	logic lit;
+	always_comb case (ledn)
+		5'd1: lit = leds[1]; 5'd2: lit = leds[2]; 5'd3: lit = leds[3]; 5'd4: lit = leds[8]; 5'd5: lit = leds[9]; 5'd6: lit = leds[10];
+		5'd7: lit = leds[4]; 5'd8: lit = leds[11];
+		5'd9: lit = leds[12]; 5'd10: lit = leds[16]; 5'd11: lit = leds[17]; default: lit = leds[18];
+	endcase
 	wire in_midi = v >= 10'd46 && v < 10'd60 && h >= 10'd44 && h < 10'd58;
 
 	// level meter right of the LEDs: peaks, falling once per frame, 256 pixels
@@ -100,7 +107,7 @@ module mw_video (
 		hs <= hs_c; vs <= vs_c; de <= de_c;
 		{r, g, b} <= !rom_loaded ? (rom_bad ? 24'h600000 : 24'h303000) : 24'h101018;
 		if (lcd_bg) {r, g, b} <= dot ? 24'h102010 : 24'h80c040;
-		if (in_led) {r, g, b} <= leds[ledn] ? 24'hff3020 : 24'h301010;
+		if (in_led) {r, g, b} <= lit ? 24'hff3020 : 24'h301010;
 		if (in_midi) {r, g, b} <= leds[0] ? 24'h30f040 : 24'h103010;
 		if (in_m) {r, g, b} <= !m_on ? 24'h202028 : h >= MX + 10'd225 ? 24'hff4000 : 24'h20c040;
 		if (scope_on) {r, g, b} <= scope_rgb;

@@ -14,7 +14,7 @@ static void step(int s) { T.step = s; T.step_valid = 1; T.eval(); progs += T.pro
 int main()
 {
 	T.off = 1; run(5); T.off = 0; title("  Play");
-	const int c[][2] = {{0x12, 1}, {0x59, 1}, {0x05, 2}, {0x06, 4}, {0x04, 8}, {0x0c, 16}, {0x03, 32}, {0x3c, 32}, {0x0b, 64}}; bool ok = true;
+	const int c[][2] = {{0x12, 1}, {0x59, 1}, {0x05, 2}, {0x06, 4}, {0x04, 8}, {0x0c, 16}, {0x03, 32}, {0x3c, 32}, {0x34, 128}, {0x2b, 256}, {0x44, 512}}; bool ok = true;
 	for(auto& x : c) { key(x[0], true); ok &= T.buttons == x[1]; key(x[0], false); ok &= !T.buttons; } chk("every button key", ok);
 	key(0x12, true); key(0x3c, true); chk("Shift + U together", T.buttons == 33); key(0x112, false); chk("extended code ignored", T.buttons == 33); T.off = 1; run(3); T.off = 0; run(3); chk("OSD opened: all released", !T.buttons); key(0x3c, false); key(0x12, false);
 	const int up[] = {0x16, 0x1e, 0x26, 0x25}, dn[] = {0x15, 0x1d, 0x24, 0x2d}; ok = true;

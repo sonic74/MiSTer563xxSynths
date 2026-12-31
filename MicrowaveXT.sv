@@ -177,10 +177,10 @@ always @(posedge clk_sys) begin
 	if (ktg != ps2_key[10] && ps2_key[7:0] == 8'h23) kd <= ps2_key[9];
 	if (core_rst) kd <= 1'b0;
 end
-// front panel on the keyboard: Shift, U, F1-F6, dials 1-5 / Q W E R T
+// front panel on the keyboard: Shift, U, F1-F5, O, F, G, dials 1-5 / Q W E R T
 reg         pn_off;
 wire [39:0] lcd_title;
-wire  [6:0] pn_btn;
+wire  [9:0] pn_btn;
 wire  [7:0] pn_enc [4];
 wire        pn_prog, pn_turn_valid;
 wire  [7:0] pn_turn;
@@ -217,7 +217,7 @@ mw_core #(.CLK_HZ(72_000_000)) mw_core (
 	.rom_two, .rom_prog, .rom_faddr, .rom_hit, .rom_hit2, .rom_fdata, .rom_take, .rom_take2,
 	.flw_req, .flw_word, .flw_data, .flw_ack, .lcd_loc,
 	.midi_rx_valid(rx_valid), .midi_rx_data(rx_data), .midi_tx_valid(tx_valid), .midi_tx_data(tx_data),
-	.buttons(demo_btn | pn_btn), .enc(enc), .enc_taken(enc_taken), .lcd_title, .lcd_demo, .lcd_ra, .lcd_rd, .leds, .lcd_changed(),
+	.buttons({3'd0, demo_btn} | pn_btn), .enc(enc), .enc_taken(enc_taken), .lcd_title, .lcd_demo, .lcd_ra, .lcd_rd, .leds, .lcd_changed(),
 	.audio4, .audio_strobe,
 	.dbg_insn(), .dbg_pc(), .dbg_bad(), .dbg_dsp_unimpl()
 );
