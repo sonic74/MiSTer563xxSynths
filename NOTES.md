@@ -375,3 +375,15 @@ rtl/cpu32/cpu32.sv + cpu32_exec.svh, own core. `sim/run_mw_cpu.sh [instructions]
   A program change closes it, therefore the program keys turn the dial there (recognised by the first characters of the display).
 - Tests: sim/run_mw_panel.sh, whole core: KEYS (PS/2 codes) for sim/run_mw_sys.sh.
 - Installed 2026-12-31: seed 1, slack 0.160 ns, 35,850 ALMs (86 %), 520 M10K, 52 DSP. Level meter seen on hardware (screenshots of the demo song), Randomizer by the keys tested on hardware (user).
+
+### Tried and left out: smaller memories for spectrum and audio filter (2026-12-31)
+All variants are bit-identical to the released modules (old and new in lockstep, 60 M clocks, both sample rates, also with irregular strobes). Microwave, setup slack of the core clock:
+
+| Variant | Timing met | Core clock | ALMs | M10K |
+|---|---|---|---|---|
+| released | 2 of 3 seeds (the failure: HDMI clock) | 0.38 to 0.64 ns | 35.8-36.0 K | 520 |
+| sine table of the spectrum halved (second half by rotation), multiplier inputs of interp8 held between the phases | 4 of 4 | 0.12 to 0.22 ns | 36.1-36.4 K | 518 |
+| the same, and history of interp8 in MLABs | 1 of 7 | -0.49 to 0.04 ns | 36.0-36.4 K | 516 |
+
+- The slowest paths of the failed builds that were examined are in the DSP core, not in the changed modules: the design gets harder to place. The Virus meets the timing with all of them.
+- Block RAM is not short (33 free), margin and logic of the Microwave are. If it gets short: halve the sine table first, keep the history of interp8 in M10K.
