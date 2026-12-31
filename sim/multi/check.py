@@ -72,11 +72,37 @@ T += [
  (par(0x72, 0, 105, 3), [], ''), ('wait 900', None, "no 3 program 20 demo 0 name '%s'" % name(3)),
  (dump(17, 1, 3, m2), [], ''), ('wait 900', mload(m2, {20: C}), "no 3 program 20 demo 0 name 'Received  '"),
  (par(0x72, 0, 0x7a, 0), [], ''), ('wait 90', off + mode(0) + P(0x104000, words(F)), 'multi 0 no 3 program 20 demo 0 ' + nm(F))]
+# editing with the buttons: part 2 (index 1)
+M = bytearray(m2); M[4:14] = m2[4:14]; ps = lambda k: 128 * M[32 + 1] + M[48 + 1]
+sn = lambda k: bytes(b for w in ({20: words(C)}.get(k) or sng[k])[80:84] for b in w.to_bytes(3, 'big'))[:10].decode('latin1')
+def setv(par, off, step, mx=127):
+    v = max(0, min(mx, M[off] + step)); ch = v != M[off]; M[off] = v; return pw(0x72, 1, par, v) if ch else []
+buf = lambda: [(9, v) for v in M]
+T += [('mode 1', [], ''), ('wait 900', off + mode(2) + mload(m2, {20: C}), "no 3 "), ('buffer', buf(), 'edited 0'),
+ ('edit 2 0', [], "part sound %d '%s'" % (ps(0), sn(ps(0))))]
+for val, par, o, mx in ((1, 39, 144, 127), (2, 34, 64, 15), (3, 35, 80, 127), (4, 36, 96, 127), (5, 37, 112, 127), (6, 38, 128, 127)):
+    for st in (1, 10, 246, 255, 100, 100, 156, 156, 7):
+        w = setv(par, o + 1, st - 256 if st > 127 else st, mx); T += [('edit 2 %d' % val, [], ''), ('step %d' % st, None, ''), ('wait 3', None, 'value %d' % M[o + 1])]
+        T[-1] = ('wait 3', ('part', w), T[-1][2])
+T += [('buffer', buf(), 'edited 1')]
+for st in (255, 1, 1, 246):
+    n = (M[241] & ~1) | (st < 128); w = pw(0x72, 1, 72, n & 1) if n != M[241] else []; M[241] = n; T += [('edit 2 7', [], ''), ('step %d' % st, None, ''), ('wait 3', ('part', w), 'value %d' % (n & 1))]
+T += [('edit 2 0', [], '')]
+for st in (1, 1, 'bank', 10, 255, 'bank', 255):
+    k = ps(0); k = ((k + 128) % 256 if st == 'bank' else (k + (st - 256 if st > 127 else st)) % 256); M[33], M[49] = k >> 7, k & 127
+    T += [('bank' if st == 'bank' else 'step %d' % st, None, ''), ('wait 60', ('part', part(1, k >> 7, k & 127) if k != 20 else P(0x100100, words(C))), "part sound %d '%s'" % (k, sn(k)))]
+T += [('buffer', buf(), 'edited 1'), ('save', [], ''), ('wait 5', [], 'no 128 program 20 demo 0')]
+M[11:14] = b' 00'
+T += [('wait 5', [], "name '%s' edited 0" % M[4:14].decode()), ('edit 0 0', [], ''), ('step 1', [], ''), ('wait 900', None, 'no 0 '), ('step 255', [], ''), ('wait 900', None, "no 128 program 20 demo 0 name '%s' edited 0" % M[4:14].decode()),
+ ('buffer', buf(), ''), ('edit 2 1', [], ''), ('step 3', None, ''), ('wait 3', ('part', setv(39, 145, 3)), 'edited 1'), ('save', [], ''), ('wait 5', [], 'no 128 '), ('step 3', None, '')]
 out = subprocess.run([sys.argv[1], sys.argv[2]], input='\n'.join(a for a, _, _ in T) + '\n', capture_output=True, text=True).stdout
 S = out.split('> ')[1:]; bad = 0; assert len(S) == len(T)
 for (a, exp, txt), s in zip(T, S):
     l = s.strip().split('\n'); st = l[-1]; got = [(int(x.split()[0]), int(x.split()[1], 16)) for x in l[1:-1]]; got = [g for g in got if g != (3, 0xfe0000)]
     if a.startswith('wait') and exp is not None and a == 'wait 900' and T[[t[0] for t in T].index(a)][1] is not None: pass
+    if isinstance(exp, tuple):                                                 # words may already come during the step
+        got = [g for g in pv if g != (3, 0xfe0000)] + got; exp = exp[1]
+    pv = [(int(x.split()[0]), int(x.split()[1], 16)) for x in l[1:-1]]
     k = len(exp) if exp is not None else 0
     ok = (exp is None or got == exp or ('demo' in txt and len(got) > k and got[-k:] == exp)) and txt in st
     if not ok:

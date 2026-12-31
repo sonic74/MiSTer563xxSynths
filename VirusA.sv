@@ -38,7 +38,10 @@ localparam CONF_STR = {
 	"-;",
 	"O[15],Play mode,Single,Multi;",
 	"SC0,SYX,My sound bank;",
-	"R[8],Save sound;",
+	"SC1,SYX,My multi bank;",
+	"R[8],Save sound/multi;",
+	"O[21:17],Edit part,Off,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16;",
+	"O[24:22],Edit value,Sound,Volume,MIDI channel,Low key,High key,Transpose,Detune,On/off;",
 	"T[1],Next program;",
 	"T[2],Previous program;",
 	"O[11],MIDI out,Off,Sound changes;",
@@ -70,13 +73,15 @@ wire         ioctl_download, ioctl_wr, ioctl_wait;
 wire  [26:0] ioctl_addr;
 wire   [7:0] ioctl_dout;
 wire  [15:0] ioctl_index;
-wire        img_mounted, img_readonly, sd_rd, sd_wr, sd_ack, sd_buff_wr;
+wire        img_readonly, sd_buff_wr;
+wire  [1:0] img_mounted, sd_rd, sd_wr, sd_ack;        // 0 sounds, 1 multis
 wire [63:0] img_size;
-wire [31:0] sd_lba;
+wire [31:0] sd_lba [2];
 wire [13:0] sd_buff_addr;
-wire  [7:0] sd_buff_dout, sd_buff_din;
-hps_io #(.CONF_STR(CONF_STR)) hps_io (
-	.img_mounted, .img_readonly, .img_size, .sd_lba('{sd_lba}), .sd_blk_cnt('{6'd0}), .sd_rd, .sd_wr, .sd_ack, .sd_buff_addr, .sd_buff_dout, .sd_buff_din('{sd_buff_din}), .sd_buff_wr,
+wire  [7:0] sd_buff_dout;
+wire  [7:0] sd_buff_din [2];
+hps_io #(.CONF_STR(CONF_STR), .VDNUM(2)) hps_io (
+	.img_mounted, .img_readonly, .img_size, .sd_lba, .sd_blk_cnt('{6'd0, 6'd0}), .sd_rd, .sd_wr, .sd_ack, .sd_buff_addr, .sd_buff_dout, .sd_buff_din, .sd_buff_wr,
 	.clk_sys(clk_sys), .HPS_BUS(HPS_BUS), .EXT_BUS(), .gamma_bus(),
 	.buttons(buttons), .joystick_0(joystick_0), .ps2_key(ps2_key), .status(status), .status_menumask(16'd0),
 	.ioctl_download(ioctl_download), .ioctl_index(ioctl_index), .ioctl_wr(ioctl_wr), .ioctl_addr(ioctl_addr), .ioctl_dout(ioctl_dout), .ioctl_wait(ioctl_wait)
@@ -108,8 +113,25 @@ wire [15:0] save_digits;
 sound_bank sound_bank (
 	.clk(clk_sys), .reset(~pll_locked), .eb_wr, .eb_addr, .eb_data, .eb_raddr, .eb_q, .save, .save_new, .save_slot, .busy(bank_busy), .copied(save_copied),
 	.done(save_done), .result(save_result), .done_new(save_done_new), .slot(saved_slot), .digits(save_digits), .count(my_count), .file_ok(bank_ok), .file_bad(bank_bad),
-	.mem_wr(bk_wr), .mem_addr(bk_addr), .mem_data(bk_data), .mem_wait(bk_wait),
-	.img_mounted, .img_readonly, .img_size, .sd_lba, .sd_rd, .sd_wr, .sd_ack, .sd_buff_addr(sd_buff_addr[8:0]), .sd_buff_dout, .sd_buff_din, .sd_buff_wr
+	.mem_wr(sk_wr), .mem_addr(sk_addr), .mem_data(sk_data), .mem_wait(bk_wait),
+	.img_mounted(img_mounted[0]), .img_readonly, .img_size, .sd_lba(sd_lba[0]), .sd_rd(sd_rd[0]), .sd_wr(sd_wr[0]), .sd_ack(sd_ack[0]), .sd_buff_addr(sd_buff_addr[8:0]), .sd_buff_dout, .sd_buff_din(sd_buff_din[0]), .sd_buff_wr
+);
+wire        sk_wr, mk_wr, mb_wr, msave, msave_new, mbank_busy, msave_copied, msave_done, msave_done_new, mbank_ok, mbank_bad, medited, ed_on;
+wire [19:0] sk_addr, mk_addr;
+wire  [7:0] sk_data, mk_data, mb_addr, mb_data, mb_raddr, mb_q, mmy_count;
+wire  [6:0] msave_slot, msaved_slot, ed_cur;
+wire  [2:0] msave_result;
+wire [15:0] msave_digits;
+wire [10:0] ed_no;
+wire [79:0] ed_name;
+assign bk_wr = sk_wr | mk_wr;
+assign bk_addr = sk_wr ? sk_addr : mk_addr;
+assign bk_data = sk_wr ? sk_data : mk_data;
+sound_bank #(.DTYPE(8'h11), .NM(9'd11), .BASE(18'h3d000), .STRIDE(8'd86)) multi_bank (
+	.clk(clk_sys), .reset(~pll_locked), .eb_wr(mb_wr), .eb_addr(mb_addr), .eb_data(mb_data), .eb_raddr(mb_raddr), .eb_q(mb_q), .save(msave), .save_new(msave_new), .save_slot(msave_slot), .busy(mbank_busy), .copied(msave_copied),
+	.done(msave_done), .result(msave_result), .done_new(msave_done_new), .slot(msaved_slot), .digits(msave_digits), .count(mmy_count), .file_ok(mbank_ok), .file_bad(mbank_bad),
+	.mem_wr(mk_wr), .mem_addr(mk_addr), .mem_data(mk_data), .mem_wait(bk_wait | bank_busy),        // the sound bank first: never both in one clock
+	.img_mounted(img_mounted[1]), .img_readonly, .img_size, .sd_lba(sd_lba[1]), .sd_rd(sd_rd[1]), .sd_wr(sd_wr[1]), .sd_ack(sd_ack[1]), .sd_buff_addr(sd_buff_addr[8:0]), .sd_buff_dout, .sd_buff_din(sd_buff_din[1]), .sd_buff_wr
 );
 file_store file_store (
 	.clk(clk_sys), .reset(~pll_locked),
@@ -138,7 +160,13 @@ wire [10:0] program_no;
 wire  [7:0] program_ver;
 wire [79:0] program_name;
 wire        multi;
-wire  [6:0] multi_no;
+wire  [7:0] multi_no;
+reg   [4:0] edit_part;
+reg   [2:0] edit_val;
+always @(posedge clk_sys) begin edit_part <= status[21:17]; edit_val <= status[24:22]; end
+wire [127:0] ed_txt;
+multi_view multi_view (.clk(clk_sys), .sel(edit_val), .no(ed_no), .name(ed_name), .cur(ed_cur), .txt(ed_txt));
+wire [15:0] ed_tag = (edit_part >= 5'd10) ? {8'h31, 8'h30 + 8'(edit_part - 5'd10)} : {8'h20, 8'h30 + 8'(edit_part)};
 // demo song: OSD, key D
 reg  demo_req, trg14, kd, kd_q, ktg;
 always @(posedge clk_sys) begin
@@ -152,7 +180,7 @@ virus_core #(.CLK_HZ(72000000)) virus_core (
 	.rom_req, .rom_addr, .rom_ack, .rom_data, .sx_req, .sx_addr, .sx_data, .sx_ack,
 	.midi_rx(UART_RXD), .midi_rx2(up_rx), .midi_channel(status[7:3]),
 	.step_valid, .step, .bank_next, .user_count, .user_loaded,
-	.eb_wr, .eb_addr, .eb_data, .eb_raddr, .eb_q, .midi_out(status[11]), .send_req(status[12] & ~trg[12]), .midi_tx(UART_TXD), .knob_mode, .save_req, .demo_req, .demo(), .multi_mode(status[15]), .multi, .multi_no, .save, .save_new, .save_slot, .bank_busy, .save_copied, .save_done, .save_done_new, .save_result, .saved_slot, .save_digits, .my_count, 
+	.eb_wr, .eb_addr, .eb_data, .eb_raddr, .eb_q, .midi_out(status[11]), .send_req(status[12] & ~trg[12]), .midi_tx(UART_TXD), .knob_mode, .save_req, .demo_req, .demo(), .multi_mode(status[15]), .multi, .multi_no, .mb_wr, .mb_addr, .mb_data, .mb_raddr, .mb_q, .msave, .msave_new, .msave_slot, .mbank_busy, .msave_copied, .msave_done, .msave_done_new, .msave_result, .msaved_slot, .msave_digits, .mmy_count, .medited, .edit_part, .edit_val, .ed_on, .ed_no, .ed_name, .ed_cur, .save, .save_new, .save_slot, .bank_busy, .save_copied, .save_done, .save_done_new, .save_result, .saved_slot, .save_digits, .my_count, 
 	.program_no, .edited, .program_name, .program_ver,
 	.cc_valid, .cc_num, .cc_val, .running, .rom_bad, .midi_activity(midi_act), .audio_l(al), .audio_r(ar), .audio_strobe(strobe)
 );
@@ -171,18 +199,20 @@ assign CLK_VIDEO = clk_sys;
 // text line: name and Virus model of the sound; a short message if a file contained no sounds
 reg [27:0] msg = 0;
 reg [127:0] msg_text;
+wire [2:0] res_any = msave_done ? msave_result : save_result;
 always @(posedge clk_sys) begin
 	if (msg != 0) msg <= msg - 1'd1;
 	if (user_failed) begin msg <= 28'd200000000; msg_text <= "no sounds!      "; end
 	if (bank_ok) begin msg <= 28'd100000000; msg_text <= "sound bank ready"; end
 	if (bank_bad) begin msg <= 28'd250000000; msg_text <= "not a sound bank"; end
-	if (multi && save_req) begin msg <= 28'd200000000; msg_text <= "only in single  "; end
-	if (save_done) begin
-		msg <= (save_result == 0) ? 28'd100000000 : 28'd200000000;
-		case (save_result)
-			0: msg_text <= "sound saved!    ";
+	if (mbank_ok) begin msg <= 28'd100000000; msg_text <= "multi bank ready"; end
+	if (mbank_bad) begin msg <= 28'd250000000; msg_text <= "not a multi bank"; end
+	if (save_done | msave_done) begin
+		msg <= (res_any == 0) ? 28'd100000000 : 28'd200000000;
+		case (res_any)
+			0: msg_text <= msave_done ? "multi saved!    " : "sound saved!    ";
 			1: msg_text <= "no bank selected";
-			2: msg_text <= "not a sound bank";
+			2: msg_text <= msave_done ? "not a multi bank" : "not a sound bank";
 			3: msg_text <= "read only file! ";
 			4: msg_text <= "bank is full!   ";
 			default: msg_text <= "write error!    ";
@@ -192,7 +222,7 @@ end
 wire  [15:0] model = (program_ver < 6 || program_no >= 1280) ? "  " : (program_ver == 6) ? "B " : (program_ver == 7) ? "C " : "TI";
 status_video status_video (
 	.clk(clk_sys), .il(status[13]), .ce_pix(CE_PIXEL), .hs(VGA_HS), .vs(VGA_VS), .de(VGA_DE), .f1(VGA_F1), .r(VGA_R), .g(VGA_G), .b(VGA_B),
-	.program_no(multi ? {4'd12, multi_no} : program_no), .program_name, .edited(edited & ~multi), .model(multi ? "  " : model), .midi_channel(multi ? 5'd0 : status[7:3]),   // bank letter M
+	.program_no(multi ? {multi_no[7] ? 4'd10 : 4'd12, multi_no[6:0]} : program_no), .program_name, .edited(multi ? medited : edited), .model(ed_on ? ed_tag : multi ? "  " : model), .ed_on, .ed_txt, .midi_channel(multi ? 5'd0 : status[7:3]),   // bank letter M
 	 .msg_on(msg != 0), .msg(msg_text), .running(running && !core_rst), .rom_bad, .rom_loaded, .midi(midi_act), .cc_valid, .cc_num, .cc_val, .strobe, .l(out_l), .r_in(out_r)
 );
 assign LED_USER = midi_act | ioctl_download;

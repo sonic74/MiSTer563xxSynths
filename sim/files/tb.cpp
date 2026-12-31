@@ -11,23 +11,24 @@
 #include "Vtop.h"
 #include "verilated.h"
 static Vtop& T = *new Vtop; static std::vector<uint64_t> mem(0x20000); static std::deque<std::pair<uint64_t, uint64_t>> dq; static uint64_t cyc, frames; static double energy; static std::deque<int> bits; static int bc, bad; static bool loaded, failed;
-static std::vector<uint8_t> img(65536); static int sdst, sdw, sdi, wrfail, sddead, writes; static bool sdop; static int res = -1, bok, bbad;
+static std::vector<uint8_t> img(65536), img2(65536); static int sdd, writes2, mres = -1, mok, mbad;   // second file: multi bank
+ static int sdst, sdw, sdi, wrfail, sddead, writes; static bool sdop; static int res = -1, bok, bbad;
 static std::vector<uint8_t> tx; static int txs, txt, txb, txerr;
 static void rxtx() { if(!txs) { if(!T.midi_tx) { txs = 1; txt = 2304 + 1152; txb = 0; } } else if(!--txt) { txt = 2304; if(txs <= 8) txb |= T.midi_tx << (txs - 1); if(++txs == 10) { txerr += !T.midi_tx; tx.push_back(txb); txs = 0; } } }
 static void sd()
 {
-	T.sd_buff_wr = 0; if(sddead) { T.sd_ack = 0; sdst = 0; return; }
+	T.sd_buff_wr = 0; if(sddead) { T.sd_ack = T.sd2_ack = 0; sdst = 0; return; }
 	switch(sdst) {
-	case 0: if(T.sd_rd || T.sd_wr) { sdop = T.sd_wr; sdw = 500 + rand() % 3000; sdst = 1; } break;
-	case 1: if(!--sdw) { T.sd_ack = 1; T.sd_buff_addr = 0; sdi = 0; sdst = 2; sdw = 30; } break;
-	case 2: if(--sdw == 10 && !sdop) { T.sd_buff_dout = img[T.sd_lba * 512 + sdi]; T.sd_buff_wr = 1; }
-		if(sdw == 5 && sdop && !(wrfail == 1) && !(wrfail == 2 && sdi > 300 - 200)) img[T.sd_lba * 512 + sdi] = T.sd_buff_din;
-		if(sdw == 0) { sdw = 12 + rand() % 20; if(++sdi == 512) { T.sd_ack = 0; writes += sdop; sdst = 0; } else T.sd_buff_addr = sdi; } break;
+	case 0: if(T.sd_rd || T.sd_wr || T.sd2_rd || T.sd2_wr) { sdd = !(T.sd_rd || T.sd_wr); sdop = sdd ? T.sd2_wr : T.sd_wr; sdw = 500 + rand() % 3000; sdst = 1; } break;
+	case 1: if(!--sdw) { (sdd ? T.sd2_ack : T.sd_ack) = 1; T.sd_buff_addr = 0; sdi = 0; sdst = 2; sdw = 30; } break;
+	case 2: if(--sdw == 10 && !sdop) { T.sd_buff_dout = sdd ? img2[T.sd2_lba * 512 + sdi] : img[T.sd_lba * 512 + sdi]; T.sd_buff_wr = 1; }
+		if(sdw == 5 && sdop && !(wrfail == 1) && !(wrfail == 2 && sdi > 300 - 200)) (sdd ? img2[T.sd2_lba * 512 + sdi] : img[T.sd_lba * 512 + sdi]) = sdd ? T.sd2_buff_din : T.sd_buff_din;
+		if(sdw == 0) { sdw = 12 + rand() % 20; if(++sdi == 512) { T.sd_ack = T.sd2_ack = 0; (sdd ? writes2 : writes) += sdop; sdst = 0; } else T.sd_buff_addr = sdi; } break;
 	}
 }
 static void tick()
 {
-	rxtx(); sd(); if(T.save_done) res = T.save_result; bok += T.bank_ok; bbad += T.bank_bad;
+	rxtx(); sd(); if(T.msave_done) mres = T.msave_result; mok += T.mbank_ok; mbad += T.mbank_bad; if(T.save_done) res = T.save_result; bok += T.bank_ok; bbad += T.bank_bad;
 	T.DDRAM_BUSY = rand() % 4 == 0; T.DDRAM_DOUT_READY = !dq.empty() && dq.front().first <= cyc; T.DDRAM_DOUT = T.DDRAM_DOUT_READY ? dq.front().second : 0xbadbadbadbadbadull; if(T.DDRAM_DOUT_READY) dq.pop_front();
 	if(++bc == 2304) { bc = 0; if(bits.empty()) T.midi_rx = 1; else { T.midi_rx = bits.front(); bits.pop_front(); } }
 	T.eval(); const uint32_t a = T.DDRAM_ADDR & 0x1ffff; if((T.DDRAM_WE || T.DDRAM_RD) && (T.DDRAM_ADDR >> 17) != 0x300) { if(!bad++) puts("address outside of the region"); }
@@ -100,11 +101,33 @@ static void sysexTest()
 	{ int n = 0; if(a.size() == 267 && b.size() == 267) for(int i = 9; i < 249; ++i) n += a[i] != b[i]; else n = 999; printf("   %d parameters differ from program 2 of the ROM\n", n); chk("same parameters in the DSP as the sound of the ROM", !n); }
 	send(dump(0, 64, d)); wait(16000); midi({0xf0, 0, 0x20, 0x33, 1, 0x10, 0x70, 0x40, 40, 77, 0xf7, 0xf0, 0, 0x20, 0x33, 1, 0x10, 0x71, 0x40, 1, 5, 0xf7}); wait(1500);
 	chk("save it", save() == 0 && T.program_no == 1280); chk("saved with name and both parameter changes", !memcmp(&img[249], "Receive 00", 10) && img[9 + 40] == 77 && img[9 + 129] == 5 && !T.edited);
+	{ auto k = img; send(dump(0, 64, d)); wait(16000); const bool r = save() == 0; k.resize(512); chk("received while U000 plays: saved to a new place", r && T.program_no == 1281 && std::equal(k.begin(), k.end(), img.begin()) && img[512] == 0xf0); img[512] = 0; std::fill(img.begin() + 512, img.begin() + 1024, 0); mount(65536, false); }
 	send(dump(1, 5, d)); wait(16000); midi({0xb0, 32, 0, 0xc0, 5}); wait(3000); show("bank A, place 5 replaced", 5, "Received 1");
 	const double l0 = level(); midi({0xf0, 0, 0x20, 0x33, 1, 0x10, 0x70, 0x40, 7, 0, 0xf7}); wait(1500); const double l1 = level(); printf("   level %.4f, with channel volume 0: %.4f\n", l0, l1); chk("parameter change reaches the DSP", l0 > 0.05 && l1 < l0 / 10);
 	file("releases/boot.rom", 0); while(!T.running) tick(); wait(1500); T.step = 5; T.step_valid = 1; tick(); T.step_valid = 0; wait(3000); chk("ROM image loaded again: original sound is back", name() != "Received 1");
 	auto e = dump(0, 64, d); for(int i = 0; i < 65536; i += 512) if(img[i]) { chk("personal bank not touched", i == 0); } T.img_mounted = 0;
 	for(int i = 0; i < 12; ++i) { auto x = d; x[249] = '0' + i % 10; send(dump(0, 64, x)); } T.step = 1; wait(9000); mount(65536, false); chk("mounting while sounds arrive", T.my_count == 1 && bok == 1); while(!bits.empty()) tick(); wait(4000); chk("12 sounds without a pause: last one plays", name() == "Received 1"); (void)e;
+}
+static void multiTest()
+{
+	auto step = [&](int s) { T.step = s & 255; T.step_valid = 1; tick(); T.step_valid = 0; }; auto txt = [&] { std::string s; for(int i = 0; i < 16; ++i) { const int b = 120 - 8 * i; s += char(T.ed_txt[b / 32] >> (b % 32)); } return s; };
+	auto msave = [&] { mres = -1; T.save_req = 1; tick(); T.save_req = 0; for(int i = 0; i < 40000000 && mres < 0; ++i) tick(); for(int i = 0; i < 2000; ++i) tick(); return mres; };
+	auto mount2 = [&](bool both) { T.img_size = 65536; T.img_readonly = 0; T.img2_mounted = 1; T.img_mounted = both; mok = mbad = bok = bbad = 0; tick(); T.img2_mounted = T.img_mounted = 0; for(long i = 0; i < 80000000 && !(mok + mbad && (!both || bok + bbad)); ++i) tick(); };
+	auto edit = [&](int p, int v) { T.edit_part = p; T.edit_val = v; wait(300); }; auto load = [&] { wait(6000); };
+	auto lev = [&](int ch) { for(int k = 0; k < 40; ++k) { energy = 0; wait(3000); if(std::sqrt(energy / 3000) < 0.003) break; } midi({0x90 | ch, 48, 110}); wait(600); energy = 0; wait(5000); const double l = std::sqrt(energy / 5000); midi({0x80 | ch, 48, 0}); wait(9000); return l; };
+	T.multi_mode = 1; load(); chk("multi mode", T.multi && T.multi_no == 0); chk("save without a file: refused", msave() == 1 && !writes2);
+	std::fill(img.begin(), img.end(), 0); std::fill(img2.begin(), img2.end(), 0); mount2(true); chk("both files selected at the same time", mok == 1 && bok == 1 && !mbad && !bbad && !T.mmy_count);
+	step(3); load(); edit(2, 0); printf("   '%s'\n", txt().c_str()); auto t0 = txt(); step(1); load(); printf("   '%s'\n", txt().c_str()); chk("sound of part 2 changed", txt() != t0 && T.medited && T.multi_no == 3);
+	for(int v = 1; v < 8; ++v) { edit(2, v); const auto a = txt(); step(v == 7 ? -1 : v == 4 ? -3 : 3); wait(300); const auto b = txt(); step(v == 7 ? 1 : 0); wait(300); printf("   '%s' -> '%s'\n", a.c_str(), b.c_str()); chk("value shown", a != b); }
+	edit(14, 7); step(-1); wait(300);      // the multi has part 14 on this channel, too
+	edit(2, 2); step(-15); wait(100); step(13); wait(300); chk("channel 14", txt() == "Channel      14 "); edit(2, 3); step(-127); wait(100); edit(2, 4); step(127); wait(100); edit(2, 1); step(127); wait(300); const double l1 = lev(13); step(-127); wait(300); const double l0 = lev(13); step(127); wait(300);
+	edit(2, 7); step(-1); wait(300); const double lo = lev(13); step(1); wait(300); printf("   part on channel 14: level %.4f, volume 0 %.4f, off %.4f\n", l1, l0, lo); chk("volume and on/off reach the DSP", l1 > 0.05 && l0 < l1 / 8 && lo < l1 / 8);
+	chk("save", msave() == 0 && writes2 == 1 && !writes && T.mmy_count == 1 && T.multi_no == 128 && !T.medited); { int s = 0; for(int i = 5; i < 265; ++i) s += img2[i]; bool z = true; for(int i = 267; i < 512; ++i) z &= !img2[i];
+		chk("file: multi dump, checksum, name, channel", z && img2[0] == 0xf0 && img2[6] == 0x11 && img2[7] == 1 && img2[8] == 0 && img2[265] == (s & 127) && img2[266] == 0xf7 && !memcmp(&img2[9 + 11], " 00", 3) && img2[9 + 65] == 13); printf("   name '%.10s'\n", (char*)&img2[13]); }
+	edit(0, 0); step(1); load(); chk("behind it: M000", T.multi_no == 0); step(-1); load(); chk("back to U000, its name", T.multi_no == 128 && name().substr(7) == " 00"); const double l2 = lev(13); printf("   level %.4f\n", l2); chk("sounds as before saving", l2 > l1 / 2 && l2 < l1 * 2);
+	{ const auto k = img2; const int w = writes2; chk("save without a change: card not written", msave() == 0 && writes2 == w && img2 == k); } edit(3, 1); step(-9); wait(300); chk("save again: same place", msave() == 0 && T.mmy_count == 1 && writes2 == 2);
+	{ auto k = img2; std::fill(img2.begin(), img2.end(), 0); img2[6 * 512] = 0xf0; mount2(false); chk("another file: refused, not written", mbad == 1 && msave() == 2 && writes2 == 2); std::vector<uint8_t> s = k; s[6] = 0x10; img2 = s; mount2(false); chk("a sound bank as multi bank: refused", mbad == 1); img2 = k; mount2(false); chk("right file again", mok == 1 && T.mmy_count == 1); }
+	T.multi_mode = 0; load(); chk("single mode: sound bank", save() == 0 && writes == 1 && writes2 == 2 && T.program_no == 1280);
 }
 static void exportTest(const char* dir)
 {
@@ -127,7 +150,7 @@ static void knobTest()
 int main(int argc, char** argv)
 {
 	std::map<std::string, std::vector<std::vector<uint32_t>>> ex; { std::ifstream f("sim/files/data/expect.txt"); std::string l; while(std::getline(f, l)) { std::istringstream s(l); std::string n; int c; s >> n >> c; auto& v = ex[n]; for(int i = 0; i < c; ++i) { std::getline(f, l); std::istringstream q(l); std::vector<uint32_t> w; uint32_t x; while(q >> std::hex >> x) w.push_back(x); v.push_back(w); } } }
-	T.midi_rx = 1; T.rst = 1; for(int i = 0; i < 20; ++i) tick(); T.rst = 0; file("releases/boot.rom", 0); while(!T.running) tick(); wait(1500); show("after start", 0, "Overture K"); if(argc > 1) { if(argv[1][0] == 'k') knobTest(); else if(argv[1][0] == 'x') sysexTest(); else if(argv[1][0] == 's') sendTest(); else if(argv[1][0] == 'e') exportTest(argv[2]); else bankTest(); printf("%s\n", bad ? "ERRORS" : "all correct"); return bad; }
+	T.midi_rx = 1; T.rst = 1; for(int i = 0; i < 20; ++i) tick(); T.rst = 0; file("releases/boot.rom", 0); while(!T.running) tick(); wait(1500); show("after start", 0, "Overture K"); if(argc > 1) { if(argv[1][0] == 'k') knobTest(); else if(argv[1][0] == 'x') sysexTest(); else if(argv[1][0] == 'm') multiTest(); else if(argv[1][0] == 's') sendTest(); else if(argv[1][0] == 'e') exportTest(argv[2]); else bankTest(); printf("%s\n", bad ? "ERRORS" : "all correct"); return bad; }
 	auto load = [&](const char* n)
 	{
 		file(std::string("sim/files/data/") + n, 2); auto& e = ex[n]; size_t err = 0; for(size_t s = 0; s < e.size(); ++s) for(int w = 0; w < 86; ++w) { const uint32_t a = 0x18000 + s * 128 + w; err += (uint32_t(mem[a / 2] >> (a & 1 ? 32 : 0)) & 0xffffff) != e[s][w]; }

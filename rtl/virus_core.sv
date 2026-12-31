@@ -28,7 +28,27 @@ module virus_core #(parameter int CLK_HZ = 72_000_000) (
 	output logic        demo,
 	input  logic        multi_mode,
 	output logic        multi,
-	output logic [6:0]  multi_no,
+	output logic [7:0]  multi_no,        // from 128: personal multis
+	// personal multis: a second sound_bank with its own edit buffer (mb)
+	output logic        mb_wr,
+	output logic [7:0]  mb_addr, mb_data,
+	output logic [7:0]  mb_raddr,
+	input  logic [7:0]  mb_q,
+	output logic        msave, msave_new,
+	output logic [6:0]  msave_slot,
+	input  logic        mbank_busy, msave_copied, msave_done, msave_done_new,
+	input  logic [2:0]  msave_result,
+	input  logic [6:0]  msaved_slot,
+	input  logic [15:0] msave_digits,
+	input  logic [7:0]  mmy_count,
+	output logic        medited,
+	// editing: the program buttons change a value of this part
+	input  logic [4:0]  edit_part,       // 0 = off, 1-16
+	input  logic [2:0]  edit_val,        // 0 sound, 1 volume, 2 MIDI channel, 3 low key, 4 high key, 5 transpose, 6 detune, 7 on/off
+	output logic        ed_on,
+	output logic [10:0] ed_no,           // sound of the part
+	output logic [79:0] ed_name,
+	output logic [6:0]  ed_cur,
 	output logic        save, save_new,
 	output logic [6:0]  save_slot,
 	input  logic        bank_busy, save_copied, save_done, save_done_new,
@@ -59,7 +79,7 @@ module virus_core #(parameter int CLK_HZ = 72_000_000) (
 	virus_host #(.CLK_HZ(CLK_HZ)) host (
 		.clk, .rst, .rom_req, .rom_addr, .rom_ack, .rom_data, .sx_req, .sx_addr, .sx_data, .sx_ack,
 		.dsp_rst, .dsp_reset_pc(pc0), .h_we, .h_addr, .h_wdata, .rx_wr, .rx_data, .rx_full, .tx_rd, .tx_data, .tx_empty, .frame(audio_strobe),
-		.midi_data(md), .midi_valid(mv), .midi_channel, .step_valid, .step, .bank_next, .user_count, .user_loaded, .eb_wr, .eb_addr, .eb_data, .eb_raddr, .midi_out, .send_req, .midi_tx, .eb_q, .knob_mode, .save_req, .demo_req, .demo, .multi_mode, .multi, .multi_no, .save, .save_new, .save_slot, .bank_busy, .save_copied, .save_done, .save_done_new, .save_result, .saved_slot, .save_digits, .my_count, .program_no, .edited, .program_name, .program_ver, .cc_valid, .cc_num, .cc_val, .running, .rom_bad
+		.midi_data(md), .midi_valid(mv), .midi_channel, .step_valid, .step, .bank_next, .user_count, .user_loaded, .eb_wr, .eb_addr, .eb_data, .eb_raddr, .midi_out, .send_req, .midi_tx, .eb_q, .knob_mode, .save_req, .demo_req, .demo, .multi_mode, .multi, .multi_no, .mb_wr, .mb_addr, .mb_data, .mb_raddr, .mb_q, .msave, .msave_new, .msave_slot, .mbank_busy, .msave_copied, .msave_done, .msave_done_new, .msave_result, .msaved_slot, .msave_digits, .mmy_count, .medited, .edit_part, .edit_val, .ed_on, .ed_no, .ed_name, .ed_cur, .save, .save_new, .save_slot, .bank_busy, .save_copied, .save_done, .save_done_new, .save_result, .saved_slot, .save_digits, .my_count, .program_no, .edited, .program_name, .program_ver, .cc_valid, .cc_num, .cc_val, .running, .rom_bad
 	);
 	dsp56303 #(.CLK_HZ(CLK_HZ)) dsp (
 		.clk, .rst(dsp_rst), .reset_pc(pc0), .h_we, .h_space(2'd0), .h_addr, .h_wdata,

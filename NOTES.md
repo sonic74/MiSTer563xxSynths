@@ -140,6 +140,8 @@
       AtariST, Minimig, ao486 (sys/mt32pi.sv: midi_rx = USER_IN[0] without an mt32-pi, USER_OUT[1] = midi_tx). Test: sim/run_merge2.sh, PORT2=1 sim/core/coretb (bit-identical).
 - [x] Virus: SysEx input (rtl/sysex_in.sv). A dump goes into a buffer, after the checksum to DDR3 (edit buffer slots from word $3c000, or over the bank), then an event in the order of the other
       MIDI events makes virus_host load it. Parameter changes: F4F4<page>, part/parameter/value, as Microcontroller::send. Words checked in sim/multi/check.py, whole way in sim/files/tb.cpp (x).
+- [x] Virus: multis can be edited and saved. The program buttons make a page C parameter change (E_SET in virus_host.sv), the same way as received ones; the multi edit buffer follows them like gearmulator's
+      applyToMultiEditBuffer. Second instance of sound_bank.sv (dump type 11, DDR3 from word $3d000, 86 words each), second MiSTer image (SC1). Tests: sim/multi/check.py (words and buffer), sim/files/tb.cpp (m).
 - [ ] Ideas: UI.
 - Test bench pitfalls: pgrep -f in a wait loop matches itself; peripheral reads behind a REP (fixed in cosim.cpp).
 - [ ] Older notes:: reference run of Virus A in interpreter; memory heat map, opcode histogram,

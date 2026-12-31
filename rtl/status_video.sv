@@ -10,6 +10,8 @@ module status_video (
 	input  logic        edited,               // bank letter in lower case
 	input  logic [15:0] model,                // 2 characters: made for another Virus model
 	input  logic [4:0]  midi_channel,         // 0 = omni, 1-16
+	input  logic        ed_on,                // a part of the multi is edited: text of the lower line, the number is in model
+	input  logic [127:0] ed_txt,
 	input  logic        msg_on,
 	input  logic [127:0] msg,                 // 16 characters, lower line
 	input  logic        running, rom_bad, rom_loaded, midi,
@@ -71,7 +73,7 @@ module status_video (
 			else if (pvis && pup && !msg_on && cc_[3:0] >= 4'd2) lch = pch;
 			else if (cc_[3:0] >= 4'd6) lch = 8'(program_name >> {4'd15 - cc_[3:0], 3'd0});
 			else if (cc_[3:0] >= 4'd2) lch = 8'(num >> {2'(4'd5 - cc_[3:0]), 3'd0});
-		end else lch = msg_on ? 8'(msg >> {4'd15 - cc_[3:0], 3'd0}) : pvis ? pch : 8'h20;
+		end else lch = msg_on ? 8'(msg >> {4'd15 - cc_[3:0], 3'd0}) : pvis ? pch : ed_on ? 8'(ed_txt >> {4'd15 - cc_[3:0], 3'd0}) : 8'h20;
 		if (lch[7] || (lch < 8'h20 && lch > 8'h10)) lch = 8'h20;
 	end
 	always_ff @(posedge clk) fq <= font[{lch[6:0], rd[2:0]}];
