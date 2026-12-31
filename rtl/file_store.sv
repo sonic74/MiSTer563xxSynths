@@ -13,6 +13,10 @@ module file_store (
 	input  logic [19:0] bk_addr,
 	input  logic [7:0]  bk_data,
 	output logic        bk_wait,
+	input  logic        sx_req,            // sounds received by MIDI: byte write, held until sx_ack
+	input  logic [19:0] sx_addr,
+	input  logic [7:0]  sx_data,
+	output logic        sx_ack,
 	input  logic        req,
 	input  logic [17:0] addr,
 	output logic        ack,
@@ -43,7 +47,10 @@ module file_store (
 	always_ff @(posedge clk) snd_wr_q <= ioctl_wr && snd_dl;       // the loader writes one clock later
 	assign ioctl_wait = mem_wait | snd_wr_q;
 	assign bk_wait = mem_wait | ioctl_download | rom_q | snd_q | pw;
-	ddr_rom ddr (.clk, .reset, .dl_wr(rom_wr | pw | bk_wr), .dl_addr(bk_wr ? bk_addr : pw ? pa : ioctl_addr[19:0]), .dl_data(bk_wr ? bk_data : pw ? pd : ioctl_dout), .dl_wait(mem_wait),
+	logic sx_wr;                                                   // registered like bk_wr; both in the same clock: bk_wr first, this one tries again
+	always_ff @(posedge clk) sx_wr <= sx_req && !bk_wait;
+	assign sx_ack = sx_wr && !bk_wr;
+	ddr_rom ddr (.clk, .reset, .dl_wr(rom_wr | pw | bk_wr | sx_ack), .dl_addr(bk_wr ? bk_addr : sx_ack ? sx_addr : pw ? pa : ioctl_addr[19:0]), .dl_data(bk_wr ? bk_data : sx_ack ? sx_data : pw ? pd : ioctl_dout), .dl_wait(mem_wait),
 		.req, .addr, .ack, .data,
 		.DDRAM_BUSY, .DDRAM_BURSTCNT, .DDRAM_ADDR, .DDRAM_DOUT, .DDRAM_DOUT_READY, .DDRAM_RD, .DDRAM_DIN, .DDRAM_BE, .DDRAM_WE);
 endmodule

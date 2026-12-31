@@ -88,6 +88,24 @@ static void sendTest()
 	step(1); wait(4500); step(1); wait(12000); { size_t f0 = 0, f7 = 0, last = 0; for(size_t i = 0; i < tx.size(); ++i) { if(tx[i] == 0xf0) { ++f0; last = i; } f7 += tx[i] == 0xf7; } printf("   %zu bytes, %zu dumps started, %zu ended\n", tx.size(), f0, f7); tx.erase(tx.begin(), tx.begin() + last); chk("program change during a dump: ended, then the right one", f0 == f7 && okd(0) && nm(0) == name() && T.program_no == 11); } tx.clear();
 	std::fill(img.begin(), img.end(), 0); mount(65536, false); chk("save", save() == 0); wait(8000); chk("saved: new place and name are sent", tx.size() > 5 && tx[2] == 10 && tx[4] == 0 && okd(5) && nm(5) == name()); chk("no framing errors", !txerr); show("still sounds", 1280, "");
 }
+static void sysexTest()
+{
+	auto send = [&](std::vector<uint8_t> m) { for(int b : m) midi({b}); }; auto req = [&] { tx.clear(); midi({0xf0, 0, 0x20, 0x33, 1, 0x10, 0x30, 0, 0x40, 0xf7}); wait(9000); return tx; };
+	auto rom = [&](int prog) { std::vector<uint8_t> d; for(int i = 0; i < 256; ++i) { const uint32_t a = 0x10000 + prog * 128 + i / 3; d.push_back(uint32_t(mem[a / 2] >> (a & 1 ? 32 : 0)) >> (16 - 8 * (i % 3))); } return d; };
+	auto dump = [&](int bank, int prog, const std::vector<uint8_t>& d) { std::vector<uint8_t> m = {0xf0, 0, 0x20, 0x33, 1, 0x10, 0x10, uint8_t(bank), uint8_t(prog)}; m.insert(m.end(), d.begin(), d.end()); int s = 0; for(size_t i = 5; i < m.size(); ++i) s += m[i]; m.push_back(s & 127); m.push_back(0xf7); return m; };
+	auto level = [&] { wait(9000); midi({0x90, 60, 100}); wait(1500); energy = 0; wait(3000); const double l = std::sqrt(energy / 3000); midi({0x80, 60, 0}); wait(3000); return l; };
+	std::fill(img.begin(), img.end(), 0); mount(65536, false); auto d = rom(2); memcpy(&d[240], "Received 1", 10); send(dump(0, 64, d)); wait(16000);
+	chk("received sound: name, marked as edited, place unchanged", name() == "Received 1" && T.edited && T.program_no == 0); show("it plays", 0, "Received 1");
+	auto a = req(); T.step = 2; T.step_valid = 1; tick(); T.step_valid = 0; wait(3000); chk("other program: no longer edited", !T.edited && T.program_no == 2); auto b = req();
+	{ int n = 0; if(a.size() == 267 && b.size() == 267) for(int i = 9; i < 249; ++i) n += a[i] != b[i]; else n = 999; printf("   %d parameters differ from program 2 of the ROM\n", n); chk("same parameters in the DSP as the sound of the ROM", !n); }
+	send(dump(0, 64, d)); wait(16000); midi({0xf0, 0, 0x20, 0x33, 1, 0x10, 0x70, 0x40, 40, 77, 0xf7, 0xf0, 0, 0x20, 0x33, 1, 0x10, 0x71, 0x40, 1, 5, 0xf7}); wait(1500);
+	chk("save it", save() == 0 && T.program_no == 1280); chk("saved with name and both parameter changes", !memcmp(&img[249], "Receive 00", 10) && img[9 + 40] == 77 && img[9 + 129] == 5 && !T.edited);
+	send(dump(1, 5, d)); wait(16000); midi({0xb0, 32, 0, 0xc0, 5}); wait(3000); show("bank A, place 5 replaced", 5, "Received 1");
+	const double l0 = level(); midi({0xf0, 0, 0x20, 0x33, 1, 0x10, 0x70, 0x40, 7, 0, 0xf7}); wait(1500); const double l1 = level(); printf("   level %.4f, with channel volume 0: %.4f\n", l0, l1); chk("parameter change reaches the DSP", l0 > 0.05 && l1 < l0 / 10);
+	file("releases/boot.rom", 0); while(!T.running) tick(); wait(1500); T.step = 5; T.step_valid = 1; tick(); T.step_valid = 0; wait(3000); chk("ROM image loaded again: original sound is back", name() != "Received 1");
+	auto e = dump(0, 64, d); for(int i = 0; i < 65536; i += 512) if(img[i]) { chk("personal bank not touched", i == 0); } T.img_mounted = 0;
+	for(int i = 0; i < 12; ++i) { auto x = d; x[249] = '0' + i % 10; send(dump(0, 64, x)); } T.step = 1; wait(9000); mount(65536, false); chk("mounting while sounds arrive", T.my_count == 1 && bok == 1); while(!bits.empty()) tick(); wait(4000); chk("12 sounds without a pause: last one plays", name() == "Received 1"); (void)e;
+}
 static void exportTest(const char* dir)
 {
 	auto expect = [&](const char* f, int n) { file(std::string(dir) + "/" + f, 2); const bool ok = loaded && T.user_count == n; bad += !ok; printf("%-34s %d sounds %s\n", f, T.user_count, ok ? "ok" : "WRONG"); wait(2500); };
@@ -109,7 +127,7 @@ static void knobTest()
 int main(int argc, char** argv)
 {
 	std::map<std::string, std::vector<std::vector<uint32_t>>> ex; { std::ifstream f("sim/files/data/expect.txt"); std::string l; while(std::getline(f, l)) { std::istringstream s(l); std::string n; int c; s >> n >> c; auto& v = ex[n]; for(int i = 0; i < c; ++i) { std::getline(f, l); std::istringstream q(l); std::vector<uint32_t> w; uint32_t x; while(q >> std::hex >> x) w.push_back(x); v.push_back(w); } } }
-	T.midi_rx = 1; T.rst = 1; for(int i = 0; i < 20; ++i) tick(); T.rst = 0; file("releases/boot.rom", 0); while(!T.running) tick(); wait(1500); show("after start", 0, "Overture K"); if(argc > 1) { if(argv[1][0] == 'k') knobTest(); else if(argv[1][0] == 's') sendTest(); else if(argv[1][0] == 'e') exportTest(argv[2]); else bankTest(); printf("%s\n", bad ? "ERRORS" : "all correct"); return bad; }
+	T.midi_rx = 1; T.rst = 1; for(int i = 0; i < 20; ++i) tick(); T.rst = 0; file("releases/boot.rom", 0); while(!T.running) tick(); wait(1500); show("after start", 0, "Overture K"); if(argc > 1) { if(argv[1][0] == 'k') knobTest(); else if(argv[1][0] == 'x') sysexTest(); else if(argv[1][0] == 's') sendTest(); else if(argv[1][0] == 'e') exportTest(argv[2]); else bankTest(); printf("%s\n", bad ? "ERRORS" : "all correct"); return bad; }
 	auto load = [&](const char* n)
 	{
 		file(std::string("sim/files/data/") + n, 2); auto& e = ex[n]; size_t err = 0; for(size_t s = 0; s < e.size(); ++s) for(int w = 0; w < 86; ++w) { const uint32_t a = 0x18000 + s * 128 + w; err += (uint32_t(mem[a / 2] >> (a & 1 ? 32 : 0)) & 0xffffff) != e[s][w]; }

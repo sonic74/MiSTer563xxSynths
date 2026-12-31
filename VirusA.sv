@@ -89,7 +89,9 @@ always @(posedge clk_sys) rst_s <= {rst_s[0], RESET | status[0] | buttons[1] | ~
 reg core_rst;
 always @(posedge clk_sys) core_rst <= rst_s[1] | rom_loading | ~rom_loaded;
 
-wire        rom_req, rom_ack;
+wire        rom_req, rom_ack, sx_req, sx_ack;
+wire [19:0] sx_addr;
+wire  [7:0] sx_data;
 wire [17:0] rom_addr;
 wire [23:0] rom_data;
 assign DDRAM_CLK = clk_sys;
@@ -113,7 +115,7 @@ file_store file_store (
 	.clk(clk_sys), .reset(~pll_locked),
 	.ioctl_download, .ioctl_wr, .ioctl_index, .ioctl_addr, .ioctl_dout, .ioctl_wait,
 	.rom_loading, .rom_loaded, .user_count, .user_loaded, .user_failed,
-	.bk_wr, .bk_addr, .bk_data, .bk_wait,
+	.bk_wr, .bk_addr, .bk_data, .bk_wait, .sx_req, .sx_addr, .sx_data, .sx_ack,
 	.req(rom_req), .addr(rom_addr), .ack(rom_ack), .data(rom_data),
 	.DDRAM_BUSY, .DDRAM_BURSTCNT, .DDRAM_ADDR, .DDRAM_DOUT, .DDRAM_DOUT_READY, .DDRAM_RD, .DDRAM_DIN, .DDRAM_BE, .DDRAM_WE
 );
@@ -147,7 +149,7 @@ always @(posedge clk_sys) begin
 end
 virus_core #(.CLK_HZ(72000000)) virus_core (
 	.clk(clk_sys), .rst(core_rst),
-	.rom_req, .rom_addr, .rom_ack, .rom_data,
+	.rom_req, .rom_addr, .rom_ack, .rom_data, .sx_req, .sx_addr, .sx_data, .sx_ack,
 	.midi_rx(UART_RXD), .midi_rx2(up_rx), .midi_channel(status[7:3]),
 	.step_valid, .step, .bank_next, .user_count, .user_loaded,
 	.eb_wr, .eb_addr, .eb_data, .eb_raddr, .eb_q, .midi_out(status[11]), .send_req(status[12] & ~trg[12]), .midi_tx(UART_TXD), .knob_mode, .save_req, .demo_req, .demo(), .multi_mode(status[15]), .multi, .multi_no, .save, .save_new, .save_slot, .bank_busy, .save_copied, .save_done, .save_done_new, .save_result, .saved_slot, .save_digits, .my_count, 

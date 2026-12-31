@@ -11,11 +11,12 @@
 #include "verilated.h"
 int main(int argc, char** argv)
 {
-	std::vector<uint32_t> rom(0x18000); FILE* f = fopen(argv[1], "rb"); if(!f || fread(rom.data(), 4, rom.size(), f) != rom.size()) return puts("bad rom"), 1; fclose(f);
+	std::vector<uint32_t> rom(0x18000); FILE* f = fopen(argv[1], "rb"); if(!f || fread(rom.data(), 4, rom.size(), f) != rom.size()) return puts("bad rom"), 1; fclose(f); rom.resize(0x40000);
 	const double HZ = 1e6; auto& T = *new Vvirus_host; int lat = 0, flags = 0, left = 0, ucount = 0; double fa = 0; uint64_t cyc = 0; std::deque<uint32_t> tx; std::vector<uint32_t> pre; std::deque<int> mq; T.demo_req = T.step_valid = T.save_req = 0;
 	T.rst = 1; T.tx_empty = 1; srand(1);
 	auto cycle = [&] {
 		T.rom_ack = 0; if(T.rom_req) { if(++lat == 4) { T.rom_ack = 1; T.rom_data = rom[T.rom_addr] & 0xffffff; lat = 0; } } else lat = 0;
+		T.sx_ack = T.sx_req && cyc % 5 == 0; if(T.sx_ack) { uint32_t& w = rom[T.sx_addr >> 2]; const int s = 8 * (T.sx_addr & 3); w = (w & ~(255u << s)) | uint32_t(T.sx_data) << s; }   // received sounds
 		T.frame = 0; fa += 46875 / HZ; if(fa >= 1) { fa -= 1; T.frame = 1; }
 		T.rx_full = rand() % 8 == 0; T.tx_empty = tx.empty() || cyc % 3; T.tx_data = tx.empty() ? 0 : tx.front();
 		T.midi_valid = 0; if(cyc % 50 == 0 && !mq.empty()) { T.midi_data = mq.front(); mq.pop_front(); T.midi_valid = 1; }

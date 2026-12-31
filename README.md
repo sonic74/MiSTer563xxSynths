@@ -64,15 +64,27 @@ always with the current sound). With *MIDI out: Sound changes* every newly selec
 
 ## MIDI at the user port
 Both cores: OSD *User port: MIDI in/out*, for a MIDI interface board at MiSTer's user port. MIDI in is D+ (`USER_IO[0]`), MIDI out is D- (`USER_IO[1]`), as in the Atari ST, Minimig and ao486 cores.
+Without an IO board the same signals are at the DE10-Nano's Arduino header: MIDI in = SCL, MIDI out = SDA, supply 3.3 V and GND from its power header (not 5 V).
 USB and the user port work at the same time. MIDI in needs an optocoupler and 3.3 V levels: **never connect a MIDI socket directly**. Switched off (default) the port is not used. Not tried on hardware yet.
 
 ## Limits
-Not implemented: editing and saving multis, SysEx input over MIDI (load files instead), the vocoder's and other audio inputs, outputs 2 and 3, saving arpeggiator changes.
+### Receiving sounds and changes over MIDI (SysEx)
+| Message | Effect |
+|---|---|
+| single dump, edit buffer (bank 0, program 40h) | plays at once, in single mode; *Save sound* stores it in the personal bank |
+| single dump, edit buffer of a part (bank 0, program 0 to 15) | in multi mode: the sound of this part |
+| single dump, bank A to J | replaces the sound at this place, **until the core or its `boot.rom` is loaded again**; files on the SD card are not changed. Bank U is written by *Save sound* only |
+| multi dump, edit buffer / bank A | plays at once, in multi mode / replaces the multi, as above |
+| parameter change, page A, B, C (`70`, `71`, `72`) | passed to the DSP; stored with *Save sound* if it is for the sound in single mode |
+
+Dumps with a wrong checksum are ignored. The play mode follows the last sound or multi received; the OSD option works again when it is changed.
+
+Not implemented: editing and saving multis, the vocoder's and other audio inputs, outputs 2 and 3, saving arpeggiator changes.
 
 ## Building and testing
 `./build.sh` builds the core with Quartus 17 in docker; a result that misses the timing is not released (try `SEED=2 ./build.sh`).
 For the tests run `tools/setup_ref.sh` once (fetches gearmulator). `sim/run_cosim.sh`: DSP against gearmulator, instruction by instruction. `sim/run_core.sh 1.3`: sound of the whole
-core. `sim/run_files.sh [bank|knob|send]`: files, saving, knobs, MIDI output. `sim/run_multi.sh`, `sim/run_demo.sh`: multi mode, demo song. Details and history: [NOTES.md](NOTES.md).
+core. `sim/run_files.sh [bank|knob|send|x]`: files, saving, knobs, MIDI output, SysEx. `sim/run_multi.sh`, `sim/run_demo.sh`: multi mode, demo song. Details and history: [NOTES.md](NOTES.md).
 
 ## Video
 OSD *Video*: 31 kHz (640x480, 60 Hz, for VGA and HDMI) or 15 kHz interlaced (640x480i, 15.7 kHz, 59.8 Hz, for TVs and 15 kHz monitors;

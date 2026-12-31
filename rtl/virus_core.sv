@@ -5,6 +5,10 @@ module virus_core #(parameter int CLK_HZ = 72_000_000) (
 	output logic [17:0] rom_addr,
 	input  logic        rom_ack,
 	input  logic [23:0] rom_data,
+	output logic        sx_req,              // sounds received by MIDI, to file_store
+	output logic [19:0] sx_addr,
+	output logic [7:0]  sx_data,
+	input  logic        sx_ack,
 	input  logic        midi_rx, midi_rx2,   // two inputs: USB (Linux) and user port
 	input  logic [4:0]  midi_channel,
 	input  logic        step_valid,
@@ -53,7 +57,7 @@ module virus_core #(parameter int CLK_HZ = 72_000_000) (
 	logic [23:0] pc0, h_addr, h_wdata, tx_data;
 	logic [24:0] rx_data;
 	virus_host #(.CLK_HZ(CLK_HZ)) host (
-		.clk, .rst, .rom_req, .rom_addr, .rom_ack, .rom_data,
+		.clk, .rst, .rom_req, .rom_addr, .rom_ack, .rom_data, .sx_req, .sx_addr, .sx_data, .sx_ack,
 		.dsp_rst, .dsp_reset_pc(pc0), .h_we, .h_addr, .h_wdata, .rx_wr, .rx_data, .rx_full, .tx_rd, .tx_data, .tx_empty, .frame(audio_strobe),
 		.midi_data(md), .midi_valid(mv), .midi_channel, .step_valid, .step, .bank_next, .user_count, .user_loaded, .eb_wr, .eb_addr, .eb_data, .eb_raddr, .midi_out, .send_req, .midi_tx, .eb_q, .knob_mode, .save_req, .demo_req, .demo, .multi_mode, .multi, .multi_no, .save, .save_new, .save_slot, .bank_busy, .save_copied, .save_done, .save_done_new, .save_result, .saved_slot, .save_digits, .my_count, .program_no, .edited, .program_name, .program_ver, .cc_valid, .cc_num, .cc_val, .running, .rom_bad
 	);

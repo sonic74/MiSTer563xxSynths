@@ -138,7 +138,9 @@
       sim/core/coretb: EVENTS=file, WLOG=file; sim/sys/replay plays the logged words on gearmulator's DSP (demo song: bit-identical for the first 3 s, then single words fall into other blocks).
 - [x] MIDI at the user port, both cores: rtl/midi_merge2.sv puts two inputs together, message by message (running status, SysEx, real time, 0.3 s timeout). Pins checked in the sources of
       AtariST, Minimig, ao486 (sys/mt32pi.sv: midi_rx = USER_IN[0] without an mt32-pi, USER_OUT[1] = midi_tx). Test: sim/run_merge2.sh, PORT2=1 sim/core/coretb (bit-identical).
-- [ ] Ideas: receive single dumps over MIDI (same parser), SysEx, UI.
+- [x] Virus: SysEx input (rtl/sysex_in.sv). A dump goes into a buffer, after the checksum to DDR3 (edit buffer slots from word $3c000, or over the bank), then an event in the order of the other
+      MIDI events makes virus_host load it. Parameter changes: F4F4<page>, part/parameter/value, as Microcontroller::send. Words checked in sim/multi/check.py, whole way in sim/files/tb.cpp (x).
+- [ ] Ideas: UI.
 - Test bench pitfalls: pgrep -f in a wait loop matches itself; peripheral reads behind a REP (fixed in cosim.cpp).
 - [ ] Older notes:: reference run of Virus A in interpreter; memory heat map, opcode histogram,
       cycles/sample; later instruction traces for RTL compare

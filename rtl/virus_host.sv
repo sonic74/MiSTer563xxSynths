@@ -20,6 +20,10 @@ module virus_host #(parameter int CLK_HZ = 72_000_000) (
 	output logic [17:0] rom_addr,
 	input  logic        rom_ack,
 	input  logic [23:0] rom_data,
+	output logic        sx_req,          // sounds received by MIDI: byte writes
+	output logic [19:0] sx_addr,
+	output logic [7:0]  sx_data,
+	input  logic        sx_ack,
 
 	// DSP
 	output logic        dsp_rst,
@@ -92,6 +96,10 @@ module virus_host #(parameter int CLK_HZ = 72_000_000) (
 	wire  [3:0]  chan_out = multi_act ? st[3:0] : 4'd0;
 	logic        ev_push;
 	logic [25:0] ev_new;
+	logic        sxe_req, sxe_ack; logic [23:0] sxe;
+	sysex_in sysex_in (.clk, .rst, .valid(midi_valid), .data(midi_data), .user_count, .have_multi, .multi_at, .mem_req(sx_req), .mem_addr(sx_addr), .mem_data(sx_data), .mem_ack(sx_ack),
+		.ev_req(sxe_req), .ev(sxe), .ev_ack(sxe_ack));
+	assign sxe_ack = sxe_req && !midi_valid && !ev_full;
 	always_comb begin
 		ev_push = 1'b0; ev_new = 26'd0;
 		chan_ok = multi_act || (midi_channel == 5'd0) || (st[3:0] == midi_channel[3:0] - 4'd1);
@@ -103,7 +111,7 @@ module virus_host #(parameter int CLK_HZ = 72_000_000) (
 				if (one_data) begin ev_push = 1'b1; ev_new = {2'd2, st[7:4], chan_out, midi_data, 8'd0}; end
 				else if (have1) begin ev_push = 1'b1; ev_new = {2'd3, st[7:4], chan_out, d1, midi_data}; end
 			end
-		end
+		end else if (sxe_req) begin ev_push = 1'b1; ev_new = {2'd0, sxe}; end              // length 0: SysEx, see sysex_in.sv
 	end
 	logic ev_pop;
 	always_ff @(posedge clk) begin
@@ -139,7 +147,7 @@ module virus_host #(parameter int CLK_HZ = 72_000_000) (
 	typedef enum logic [5:0] {
 		S_HDR, S_HDRW, S_BOOT, S_BOOTW, S_START, S_STRM, S_STRMW, S_STRMP, S_SETTLE, S_INIT, S_INIT2, S_PAUSE, S_MODE,
 		S_PROG, S_PROG2, S_PROG3, S_PGET, S_PGETW, S_PPUT, S_PWAIT, S_IDLE, S_EV, S_EVB, S_SENSE, S_SAVE, S_KNOB, S_BAD,
-		D_BYTE, D_BYTEW, D_START, D_NEXT, D_STAT, D_RAWF, D_RAW, D_MSG, D_DELAY, D_ADD, D_WAIT, D_OFF, D_TAIL, D_MODE, D_MODE2, D_MODE3, M_PROG, M_PART
+		D_BYTE, D_BYTEW, D_START, D_NEXT, D_STAT, D_RAWF, D_RAW, D_MSG, D_DELAY, D_ADD, D_WAIT, D_OFF, D_TAIL, D_MODE, D_MODE2, D_MODE3, M_PROG, M_PART, X_PART, X_PAR, X_PAR2, X_PAR3
 	} state_t;
 	state_t      state;
 	logic [15:0] idx, n_boot, n_strm;
@@ -160,7 +168,16 @@ module virus_host #(parameter int CLK_HZ = 72_000_000) (
 	logic [17:0] multi_at, src; logic [23:0] hdr; logic [1:0] kind; logic [7:0] ld_ver; logic have_multi;
 	logic [6:0]  multi_ld; logic [15:0] todo; logic [3:0] part; logic sw_tx;
 	logic [3:0]  p_bank [16]; logic [6:0] p_prog [16]; logic [3:0] p_chan [16]; logic [15:0] p_pc;
-	assign multi = multi_mode && have_multi;
+	logic        multi_sel, mode_q;      // the OSD's play mode, or what was received last
+	assign multi = multi_sel && have_multi;
+	logic        x_eb, m_eb;             // sound / multi comes from the edit buffer slot of a received dump
+	localparam logic [17:0] SLOTS = 18'h3c000;
+	wire         ev_sx = (ev_q[25:24] == 2'd0);
+	// parameter changes of the sound in single mode go into the edit buffer, too: page A at the controller number, page B 128 behind
+	logic        px_v, ev_take;          // ev_take: the event at ev_q is handled in this clock
+	assign px_v = (state == S_IDLE) && ev_take && !multi && ev_sx && ev_q[23] && !ev_q[22] && (ev_q[20:14] == 7'h40 || ev_q[20:14] == 7'd0) && (ev_q[21] || CC_STORED[ev_q[13:7]]);
+	assign ev_take = (state == S_IDLE) && !d_req && (multi == multi_act) && (multi ? (multi_no == multi_ld && !reload && todo == 16'd0) : (program_no == loaded && !reload))
+	                 && sc == 2'd0 && !put_v && !eb_wr && !save_pend && ev_ok && !ev_pop;
 	always_comb begin part = 4'd0; for (int i = 15; i >= 0; i--) if (todo[i]) part = 4'(i); end     // first part whose sound has to be loaded
 	wire [10:0]  part_no = {p_bank[part], p_prog[part]};
 	wire         d_tick = (d_pre == 7'd0) && (d_us == 16'd0);
@@ -172,7 +189,7 @@ module virus_host #(parameter int CLK_HZ = 72_000_000) (
 	wire         in_u = (program_no >= 11'd1280);
 	logic [10:0] pc_no;
 	always_comb begin
-		cc_v = (state == S_IDLE) && !multi_act && ev_ok && !ev_pop && (sc == 2'd0) && !put_v && (program_no == loaded) && !reload && !save_pend && (ev_q[23:20] == 4'hb) && CC_STORED[ev_q[14:8]] && (knob_mode == 2'd0);
+		cc_v = (state == S_IDLE) && !multi_act && ev_q[25:24] != 2'd0 && ev_ok && !ev_pop && (sc == 2'd0) && !put_v && (program_no == loaded) && !reload && !save_pend && (ev_q[23:20] == 4'hb) && CC_STORED[ev_q[14:8]] && (knob_mode == 2'd0);
 		kn_wr = (state == S_KNOB) && kn_done;
 		sum = {1'b0, 4'(program_no[10:7] + 4'd1), program_no[6:0]};
 		if (bnk_v) begin
@@ -232,6 +249,7 @@ module virus_host #(parameter int CLK_HZ = 72_000_000) (
 			eb_wr <= (s_byte < 10'd256); eb_addr <= s_byte[7:0]; eb_data <= sw[23:16]; sw <= {sw[15:0], 8'd0}; sc <= sc - 2'd1;
 		end else if (kn_wr) begin eb_wr <= 1'b1; eb_addr <= {1'b0, word[14:8]}; eb_data <= {1'b0, kn_new};
 		end else if (cc_v) begin eb_wr <= 1'b1; eb_addr <= {1'b0, ev_q[14:8]}; eb_data <= {1'b0, ev_q[6:0]}; end
+		else if (px_v) begin eb_wr <= 1'b1; eb_addr <= {ev_q[21], ev_q[13:7]}; eb_data <= {1'b0, ev_q[6:0]}; end
 		if (rst) begin sc <= 2'd0; eb_wr <= 1'b0; end
 	end
 
@@ -295,13 +313,20 @@ module virus_host #(parameter int CLK_HZ = 72_000_000) (
 
 			// send single program_no to the edit buffer
 			S_PROG: if (!rx_wr) begin rx_wr <= 1'b1; rx_data <= {23'h400000, 2'd2}; flags <= 2'd2; loaded <= program_no; reload <= 1'b0; kind <= 2'd0;
-				src <= 18'h10000 + {program_no, 7'd0}; hdr <= 24'h104000; state <= S_PROG2; end
+				src <= (x_eb && program_no == loaded) ? SLOTS + 18'd2048 : 18'h10000 + {program_no, 7'd0}; if (program_no != loaded) x_eb <= 1'b0; hdr <= 24'h104000; state <= S_PROG2; end
 			// multi: the packet, then the sounds of all parts (todo)
 			M_PROG: if (!rx_wr) begin rx_wr <= 1'b1; rx_data <= {23'h400000, 2'd2}; flags <= 2'd2; multi_ld <= multi_no; reload <= 1'b0; kind <= 2'd2; todo <= 16'hffff;
-				src <= multi_at + {multi_no, 6'd0} + {multi_no, 4'd0} + {multi_no, 2'd0} + {multi_no, 1'd0}; hdr <= 24'h116000; state <= S_PROG2; end
+				src <= m_eb ? SLOTS + 18'd2176 : multi_at + {multi_no, 6'd0} + {multi_no, 4'd0} + {multi_no, 2'd0} + {multi_no, 1'd0}; hdr <= 24'h116000; state <= S_PROG2; end
 			M_PART: if (!exists(part_no)) begin todo[part] <= 1'b0; state <= S_IDLE; end
 				else if (!rx_wr) begin rx_wr <= 1'b1; rx_data <= {23'h400000, 2'd2}; flags <= 2'd2; kind <= 2'd1; todo[part] <= 1'b0;
 				src <= 18'h10000 + {part_no, 7'd0}; hdr <= {12'h100, part, 8'd0}; state <= S_PROG2; end
+			// received sound for a part
+			X_PART: if (!rx_full && !rx_wr) begin rx_wr <= 1'b1; rx_data <= {23'h400000, 2'd2}; flags <= 2'd2; kind <= 2'd1;
+				src <= SLOTS + {word[3:0], 7'd0}; hdr <= {12'h100, word[3:0], 8'd0}; state <= S_PROG2; end
+			// parameter change
+			X_PAR: if (!rx_full && !rx_wr) begin state <= X_PAR2; if (flags != 2'd2) begin rx_wr <= 1'b1; rx_data <= {23'h400000, 2'd2}; flags <= 2'd2; end end
+			X_PAR2: if (!rx_full && !rx_wr) begin rx_wr <= 1'b1; rx_data <= {1'b0, 22'h3d3d1c, word[22:21]}; state <= X_PAR3; end
+			X_PAR3: if (!rx_full && !rx_wr) begin rx_wr <= 1'b1; rx_data <= {2'd0, word[20:14], 1'b0, word[13:7], 1'b0, word[6:0]}; fcnt <= 16'd0; state <= S_IDLE; end
 			S_PROG2: if (!rx_wr) begin rx_wr <= 1'b1; rx_data <= 25'h0f47555; state <= S_PROG3; end
 			S_PROG3: if (!rx_wr) begin rx_wr <= 1'b1; rx_data <= {1'b0, hdr}; idx <= 16'd0; state <= S_PGET; end
 			S_PGET: begin rom_req <= 1'b1; rom_addr <= src + idx[6:0]; state <= S_PGETW; end
@@ -315,7 +340,7 @@ module virus_host #(parameter int CLK_HZ = 72_000_000) (
 				if (kind == 2'd0 && idx[6:0] == 7'd83) program_name <= {program_name[71:0], word[23:16]};                    // byte 249
 				state <= (idx == 16'd85) ? S_PWAIT : S_PGET; end
 			// the OS converts sounds up to version 5 and sends them back, newer ones are taken without an answer
-			S_PWAIT: if (preset_taken || fcnt >= 16'd23438 || (ld_ver >= 8'd6 && fcnt >= 16'd1500)) begin fcnt <= 16'd0; state <= S_IDLE; if (midi_out && kind == 2'd0) begin send_pend <= 1'b1; ss_pc <= !by_midi; end by_midi <= 1'b0; end
+			S_PWAIT: if (preset_taken || fcnt >= 16'd23438 || (ld_ver >= 8'd6 && fcnt >= 16'd1500)) begin fcnt <= 16'd0; state <= S_IDLE; if (midi_out && kind == 2'd0 && !x_eb) begin send_pend <= 1'b1; ss_pc <= !by_midi; end by_midi <= 1'b0; end
 
 			S_IDLE: begin
 				len <= 2'd0;
@@ -329,9 +354,31 @@ module virus_host #(parameter int CLK_HZ = 72_000_000) (
 					if (!bank_busy) begin save <= 1'b1; save_new <= !in_u; save_slot <= program_no[6:0]; save_same <= 1'b1; state <= S_SAVE; end
 				end else if (ev_ok && !ev_pop) begin
 					ev_pop <= 1'b1;
-					if (multi && ev_q[23:20] == 4'hc) for (int i = 0; i < 16; i++) begin if (p_chan[i] == ev_q[19:16] && p_pc[i]) begin p_prog[i] <= ev_q[14:8]; todo[i] <= 1'b1; end end
+					if (ev_sx && ev_q[23]) begin                                               // parameter change
+						word <= ev_q[23:0]; state <= X_PAR;
+						if (ev_q[22:21] == 2'd0) begin cc_valid <= 1'b1; cc_num <= ev_q[13:7]; cc_val <= ev_q[6:0]; end
+						if (ev_q[22]) case (ev_q[13:7])
+							7'h7a: begin multi_sel <= (ev_q[6:0] != 7'd0); state <= S_IDLE; end        // play mode
+							7'h7c: state <= S_IDLE;                                              // global channel: the channel is mapped here
+							7'd105: begin state <= S_IDLE; if (multi && ev_q[20:14] == 7'd0) begin multi_no <= ev_q[6:0]; m_eb <= 1'b0; if (multi_no == ev_q[6:0]) reload <= 1'b1; end end
+							7'd31, 7'd32, 7'd33: begin state <= S_IDLE; if (multi && ev_q[20:18] == 3'd0) begin   // bank, bank and load, program of a part
+								if (ev_q[13:7] == 7'd33) p_prog[ev_q[17:14]] <= ev_q[6:0]; else p_bank[ev_q[17:14]] <= (ev_q[6:4] == 3'd0) ? ev_q[3:0] : 4'd15;
+								if (ev_q[13:7] != 7'd31) todo[ev_q[17:14]] <= 1'b1; end end
+							7'd34: if (ev_q[20:18] == 3'd0) p_chan[ev_q[17:14]] <= ev_q[3:0];
+							7'd78: if (ev_q[20:18] == 3'd0) p_pc[ev_q[17:14]] <= ev_q[0];
+							default: ;
+						endcase
+					end else if (ev_sx && ev_q[22]) begin                                      // multi received
+						if (ev_q[13:7] == 7'd0) begin multi_sel <= 1'b1; m_eb <= 1'b1; reload <= 1'b1; end
+						else if (multi && !m_eb && ev_q[6:0] == multi_no) reload <= 1'b1;
+					end else if (ev_sx) begin                                                  // single received
+						if (ev_q[13:7] == 7'd0 && ev_q[6:0] == 7'h40) begin multi_sel <= 1'b0; x_eb <= 1'b1; reload <= 1'b1; end
+						else if (ev_q[13:7] == 7'd0) begin if (multi) begin word <= {17'd0, ev_q[6:0]}; state <= X_PART; end end
+						else if (!multi && {4'(ev_q[13:7] - 7'd1), ev_q[6:0]} == program_no) begin x_eb <= 1'b0; reload <= 1'b1; end
+					end
+					else if (multi && ev_q[23:20] == 4'hc) for (int i = 0; i < 16; i++) begin if (p_chan[i] == ev_q[19:16] && p_pc[i]) begin p_prog[i] <= ev_q[14:8]; todo[i] <= 1'b1; end end
 					else if (multi && ev_q[23:20] == 4'hb && ev_q[15:8] == 8'd32) for (int i = 0; i < 16; i++) begin if (p_chan[i] == ev_q[19:16]) p_bank[i] <= (ev_q[6:4] == 3'd0) ? ev_q[3:0] : 4'd15; end
-					else if (ev_q[23:20] == 4'hc) begin if (exists(pc_no)) begin by_midi <= 1'b1; program_no <= pc_no; state <= S_PROG; end end
+					else if (ev_q[23:20] == 4'hc) begin if (exists(pc_no)) begin by_midi <= 1'b1; program_no <= pc_no; x_eb <= 1'b0; state <= S_PROG; end end
 					else if (ev_q[23:20] == 4'hb && ev_q[15:8] == 8'd32) begin if (exists({ev_q[3:0], 7'd0}) && ev_q[6:4] == 3'd0) midi_bank <= ev_q[3:0]; end   // takes effect with a program change
 					else begin
 						word <= ev_q[23:0]; len <= ev_q[25:24]; state <= S_EV;
@@ -424,14 +471,14 @@ module virus_host #(parameter int CLK_HZ = 72_000_000) (
 		if (demo) begin                                                                  // MIDI input is dropped, a program change ends the song
 			save_pend <= 1'b0; send_pend <= 1'b0; d_req <= 1'b0;
 			ev_pop <= ev_ok && !ev_pop;
-			if (ev_ok && !ev_pop) begin
+			if (ev_ok && !ev_pop && !ev_sx) begin
 				if (!multi && ev_q[23:20] == 4'hc && exists(pc_no)) begin program_no <= pc_no; by_midi <= 1'b1; d_stop <= 1'b1; end
 				if (!multi && ev_q[23:20] == 4'hb && ev_q[15:8] == 8'd32 && exists({ev_q[3:0], 7'd0}) && ev_q[6:4] == 3'd0) midi_bank <= ev_q[3:0];
 			end
 		end
 		if (save_done) begin
 			if (save_result == 3'd0 && save_same && program_no == loaded && !reload) begin       // still the same sound: it is now the saved one
-				program_no <= 11'd1280 + saved_slot; loaded <= 11'd1280 + saved_slot; midi_bank <= 4'd10;
+				x_eb <= 1'b0; program_no <= 11'd1280 + saved_slot; loaded <= 11'd1280 + saved_slot; midi_bank <= 4'd10;
 				if (midi_out && save_done_new) begin send_pend <= 1'b1; ss_pc <= 1'b1; end
 				if (save_done_new) program_name[23:0] <= {8'h20, save_digits};
 			end
@@ -439,16 +486,17 @@ module virus_host #(parameter int CLK_HZ = 72_000_000) (
 			if (save_result != 3'd0 && save_same) edited <= 1'b1;
 		end
 		if (save_copied) edited <= 1'b0;                                                 // later changes count again
-		if (cc_v || (kn_wr && kn_new != eb_q[6:0])) edited <= 1'b1;
-		if (state == S_PROG) edited <= 1'b0;
+		if (px_v || cc_v || (kn_wr && kn_new != eb_q[6:0])) edited <= 1'b1;
+		if (state == S_PROG) edited <= x_eb && program_no == loaded;
 		if (state == S_PROG || state == M_PROG) save_same <= 1'b0;
 		if (stp_v || bnk_v || user_loaded) by_midi <= 1'b0;
-		if (multi) begin if (stp_v) multi_no <= multi_no + stp[6:0]; end                 // wraps around at 128
+		if (multi) begin if (stp_v) begin multi_no <= multi_no + stp[6:0]; m_eb <= 1'b0; end end                 // wraps around at 128
 		else if (stp_v || bnk_v) begin program_no <= nxt[10:0]; midi_bank <= nxt[10:7]; end
-		if (user_loaded) begin program_no <= 11'd256; midi_bank <= 4'd2; reload <= 1'b1; end
+		if (user_loaded) begin program_no <= 11'd256; midi_bank <= 4'd2; reload <= 1'b1; x_eb <= 1'b0; end
+		mode_q <= multi_mode; if (mode_q != multi_mode) multi_sel <= multi_mode;
 
 		if (rst) begin
-			state <= S_HDR; k <= 4'd0; d_on <= 1'b0; multi_act <= 1'b0; multi_no <= 7'd0; multi_ld <= 7'd0; todo <= 16'd0; have_multi <= 1'b0; kind <= 2'd0; dsp_rst <= 1'b1; demo <= 1'b0; d_stop <= 1'b0; d_req <= 1'b0; n_song <= 16'd0; rom_req <= 1'b0; rx_wr <= 1'b0; program_no <= 11'd0; loaded <= 11'd0; midi_bank <= 4'd0; reload <= 1'b0; flags <= 2'd0; save <= 1'b0; edited <= 1'b0; by_midi <= 1'b0; send_pend <= 1'b0; ss_send <= 1'b0; ss_pc <= 1'b0; save_pend <= 1'b0; save_same <= 1'b0; put_v <= 1'b0; fcnt <= 16'd0;
+			state <= S_HDR; k <= 4'd0; d_on <= 1'b0; multi_act <= 1'b0; multi_sel <= multi_mode; x_eb <= 1'b0; m_eb <= 1'b0; multi_no <= 7'd0; multi_ld <= 7'd0; todo <= 16'd0; have_multi <= 1'b0; kind <= 2'd0; dsp_rst <= 1'b1; demo <= 1'b0; d_stop <= 1'b0; d_req <= 1'b0; n_song <= 16'd0; rom_req <= 1'b0; rx_wr <= 1'b0; program_no <= 11'd0; loaded <= 11'd0; midi_bank <= 4'd0; reload <= 1'b0; flags <= 2'd0; save <= 1'b0; edited <= 1'b0; by_midi <= 1'b0; send_pend <= 1'b0; ss_send <= 1'b0; ss_pc <= 1'b0; save_pend <= 1'b0; save_same <= 1'b0; put_v <= 1'b0; fcnt <= 16'd0;
 		end
 	end
 endmodule
