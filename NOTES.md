@@ -178,3 +178,6 @@ vsync half a line later; bottom field 262 lines. v = 2 * line + field, so the dr
 are now computed from v. VGA_F1 = 1 in the top field (MiSTer's ascal writes the field with F1 = 0 to the odd lines). OSD O[13] in both cores.
 sim/run_video.sh: frame rebuilt from the sync signals equals the progressive one; progressive output byte-identical to the previous version.
 1-pixel horizontal lines (Virus scope grid, zero line) will flicker at 30 Hz on a CRT.
+
+Hardware, 2026-12-31: `VirusA_multi_seed1` and `MicrowaveXT_port_seed2` start on the MiSTer, key D starts the demo songs, display, waveform and spectrum are right
+(pictures in the README). Still not tried on hardware: user port, SysEx reception, multi editing and saving.

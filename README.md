@@ -4,9 +4,9 @@ The Access Virus A synthesizer (1997) as a core for the [MiSTer](https://github.
 runs unmodified on an FPGA implementation of the Motorola DSP56303. The DSP was compared with the emulator [gearmulator](https://github.com/dsp56300/gearmulator)
 instruction by instruction; in the test pieces the output of the whole core is bit-identical to it.
 
-![Screen](docs/screen.png)
+![Virus A core playing the demo song](docs/virus_demo.png)
 
-*(picture rendered in simulation)*
+*(screenshot from the MiSTer, playing the demo song)*
 
 **No firmware is included.** You need the two `.mid` files of OS 2.80.
 
@@ -100,6 +100,11 @@ analog output with `vga_scaler=0`; HDMI deinterlaces). Both cores. Test: `sim/ru
 ## Waldorf Microwave II / XT (second core, work in progress)
 The same repository has a second core, `MicrowaveXT`: the original Microwave II / XT firmware (OS 2.33) on an own CPU32 core (the 68331's processor) and
 the DSP56303 of the Virus core, with the 68331's timers, serial port and front panel controller. Single sounds and multis, 10 voices, no voice expansion.
+
+![Microwave II / XT core playing the demo song](docs/microwave_demo.png)
+
+*(screenshot from the MiSTer, playing the demo song)*
+
 - Firmware: the two EPROM halves interleaved as one file, `boot.rom`, copy to `games/MicrowaveXT/`,
   the core `MicrowaveXT_<date>.rbf` to `_Other/`. MIDI setup as above.
 - Control by MIDI: notes, controllers (Microwave XT controller numbers), program change, bank select CC 32. `tools/Native Instruments/Microwave XT.nckk` is a
