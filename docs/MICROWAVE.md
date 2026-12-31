@@ -177,4 +177,4 @@ rtl/cpu32/cpu32.sv + cpu32_exec.svh, own core. `sim/run_mw_cpu.sh [instructions]
   timing met with seeds 1 (0.37 ns) and 3; seed 2 failed by 0.009 ns in the HDMI clock of the MiSTer framework. Not tried on hardware yet.
 - Umlauts in the credits (Müller, Düren, Fornoff, Hüttner) are HD44780 codes ($f5 = ü): rtl/mw/lcd_font_256.svh has all 256 characters (tools/gen/gen_lcd.py).
   The first build (2026-12-30) showed no normal text on the hardware: the table was in two initial blocks, Quartus uses only one per memory and sets the rest to 0; the simulation
-  runs both. build.sh now refuses memories with missing contents. Second build: 35.5 K ALMs, 518 M10K, timing met with seeds 1-3 (seed 2: 0.37 ns).
+  runs both. build.sh now refuses memories with missing contents. Second build: 35.5 K ALMs, 518 M10K, timing met with seeds 1-3 (seed 2: 0.37 ns); on the MiSTer as MicrowaveXT_20261231, user content 2026-12-31.

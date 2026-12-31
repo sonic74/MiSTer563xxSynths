@@ -127,6 +127,7 @@
       15 sounds, 3 bytes per word) and MIDI messages, each followed by a delay in ticks; FC = end. F1 EA ED = reload value of timer 2: 4630 us per tick (12 MHz crystal, seen from the baud
       rate setup), 24 ticks = 1/16 at 135 BPM, 170 s. gearmulator uses 54 x 4 samples = 4608 us, by ear. virus_host.sv plays it (states D_*), data in boot.rom (header words 5, 6).
       How the original starts it is unknown. Test: sim/run_demo.sh (all 27705 words and their time against sim/sys/demoref.cpp).
+      Played on the hardware by the user 2026-12-31 (songs of both cores). Release VirusA_20261231 = seed 1 (setup slack 0.45 ns, 23.7K ALMs, 517 M10K).
 - [x] Multi mode: 128 multis at flash $8000 of the second OS file (boot.rom header words 7, 8). Settings $7A = 2, multi to $116000, sounds of the parts to $10pp00, each confirmed by the DSP
       ($F400F4) within about 1 ms: 50 ms for everything. Part settings: 32 bank, 48 program, 64 channel, 240 flags (bit 6: program change enabled; gearmulator ignores it).
       Test: sim/run_multi.sh (words against the OS files).
