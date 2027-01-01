@@ -496,3 +496,5 @@ adding or moving a label needs only this script (and the rows in YM / YV). Micro
 - Keys of the four dials are below their values: the firmware's pages have four columns of 10 characters (xtpanel). Frames of the groups: mw_video.
 - Microwave: waveform and spectrum 120 instead of 160 lines (HALF in scope_view; spectrum 1 dB per line), wavetables 250 lines (mw_table_view: H, y0, dy, am), LCD at the left edge.
 - Tests: run_video OK (both, progressive = interlaced), run_mw_table 45 pictures equal. Pictures of other states: environment variables of sim/mw_table/tb.cpp.
+- Microwave builds (HDMI / core ns): seed 1 0.114/0.576, 3 0.414/0.902, 4 0.515/0.522, 5 0.536/0.811; 34,000 ALMs (81 %), 463 M10K, 52 DSP blocks.
+  First Virus builds failed: Quartus reads the `include of the other generate branch, too, so both text tables must be in rtl/ (run_video now searches only the folders of each project).

@@ -1,4 +1,4 @@
-# Labels on the screens: rtl/label_font.svh (8 x 14, ASCII from Terminus Font bold, see rtl/label_font.LICENSE, and own symbols), rtl/mw/mw_labels.svh and rtl/virus_labels.svh
+# Labels on the screens: rtl/label_font.svh (8 x 14, ASCII from Terminus Font bold, see rtl/label_font.LICENSE, and own symbols), rtl/mw_labels.svh and rtl/virus_labels.svh
 # (texts: 16 rows of 128 cells of 8 pixels; {style, character}). Needs the package console-setup-linux for the font only.
 import gzip,os; ROOT=os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)),'../..'))
 b=gzip.open('/usr/share/consolefonts/Lat15-TerminusBold14.psf.gz').read()
@@ -40,6 +40,6 @@ m.t(7,5,'Switches',GREY); m.t(7,28,'Envelope dials',GREY)
 for c,k,a,l in ((5,'O','Osc 2 Sync',4),(18,'G','Glide',11)): e=m.key(8,c-1,k); m.put(8,e+1,LED,l); m.t(9,c,a)
 m.key(8,27,'F')
 for c,a,l in ((32,'Filter/Amp',12),(45,'Wave 1-4',16),(55,'Wave 5-8',17),(66,'Free',18)): m.put(8,c,LED,l); m.t(9,c,a)
-m.line(10); m.save('/rtl/mw/mw_labels.svh')
+m.line(10); m.save('/rtl/mw_labels.svh')
 # Virus: 0 MIDI, 1-2 meters, 10 program keys
 m=M(); m.t(0,69,'MIDI',GREY); m.t(1,58,'L',GREY); m.t(2,58,'R',GREY); m.line(10); m.save('/rtl/virus_labels.svh')
