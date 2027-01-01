@@ -446,7 +446,7 @@ reads gave the test pattern, a ramp. Not noticed because without the mode dump (
 - On the MiSTer: b920651 seed 1 played the demo song without dropouts, also with the OSD open. Seed 5 of the final version: sounds are right (reported by user); released as v1.1
   (the Virus core in it is the one of v1.0, the smaller and faster Virus builds since then were not tried on hardware).
 
-### Wavetable view of the Microwave (2027-01-01; first version seen on the MiSTer and liked)
+### Wavetable view of the Microwave (2027-01-01; both versions ran on the MiSTer, screenshots of the second in the demo song)
 Right half of the scope area (rtl/mw/mw_table_view.sv); waveform (288 points, 1:1) and spectrum (96 x 3 pixels) in the left half (`HALF` of scope_view, Virus unchanged).
 Mesh of waves 0-60 of a bank with hidden lines removed, waves of the sounding voices on top (wave 1 cyan, wave 2 orange); 61-63 are the fixed basic waves, drawn only when played.
 - Where the DSP program keeps things: the sample routine ($0121, 10 voices) reads 8 samples of a wave, the result goes to Y $0c + 2 * voice + oscillator; the last wave address before that

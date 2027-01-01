@@ -12,8 +12,8 @@ unmodified on an FPGA implementation of the DSP, which was compared with the emu
 | DSP | Motorola DSP56303, 72 MHz | Motorola DSP56303, 72 MHz (81.92 MHz in the original) |
 | Controller | 8051 family (not Motorola); its tasks are done by own logic | Motorola MC68331 (CPU32) with timers and serial ports, runs the original program |
 | Sample rate | 46.875 kHz | 40 kHz |
-| Logic (ALMs, of 41,910) | 25,500 (61 %) | 33,200 (79 %) |
-| Block RAM (M10K, of 553) | 522 (94 %) | 349 (63 %) |
+| Logic (ALMs, of 41,910) | 25,500 (61 %) | 33,900 (81 %) |
+| Block RAM (M10K, of 553) | 522 (94 %) | 475 (86 %) |
 | DSP blocks (of 112) | 43 (38 %) | 52 (46 %) |
 
 FPGA resources of the Cyclone V SE in the DE10-Nano, including the MiSTer framework.
@@ -151,6 +151,7 @@ Single sounds and multis, 10 voices, no voice expansion.
 - **Komplete Kontrol template:** [`Microwave XT.nckk`](tools/Native%20Instruments/Microwave%20XT.nckk) for Native Instruments keyboards, 13 pages of 8 knobs with names.
 - OSD *Program change channel*: the MIDI channel on which keys, gamepad and OSD select programs in single mode; it should be the one the synthesizer receives on.
 - Display: the original's LCD with 2 x 40 characters, written by the firmware itself, left of it the green MIDI LED, below it the other LEDs of the front panel and the output level. Then waveform (left cyan, right orange), spectrum, and messages about saving.
+- Wavetable view, right half of the display: the wavetables in use as a landscape of their waves, the waves being played highlighted (oscillator 1 cyan, 2 orange), brighter when louder. One table in single mode, two in multi mode and the demo song, those with moving waves first.
 - Red background: wrong firmware. Dark yellow: no firmware, or the second file is missing.
 
 **User LED** of the MiSTer:
