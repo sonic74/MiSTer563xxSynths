@@ -152,6 +152,20 @@
 - n2xdsp.cpp: one line changed so that interpreter builds do not call the JIT (crash). Program change by MIDI had no effect in the test; use the buttons.
 - X data up to $15e3, Y up to $1583 = internal memory. Numbers: see out/n2x/btn.txt and demo.txt.
 
+## microQ feasibility (emulator only, 2027-01-01: gearmulator's interpreter, tools/mqload, OS 2.23)
+- 1 x DSP56362, PCTL $35000d: 33.8688 MHz x 14 / 4 = 118.54 MHz, 2688 cycles per sample at 44.1 kHz (the 101.6 MHz in gearmulator's doc are for the
+  voice expansion). 2024 program words executed, all internal. 68331 with 256 KB RAM and 512 KB flash, 20.97 MHz like the Microwave.
+- Works in blocks of 16 samples: 250 cycles per sample without notes, then 120-185 per voice (10 factory sounds, effects included).
+- **The firmware adapts to the speed of the DSP**: after each voice it looks whether the time of the block is over and drops the rest of the list
+  ($c94-$cbf). Voices rendered with 16-32 notes held: original speed 10-15, 61 % (72 MHz) 5-9 (without A100, which plays 4-6 at both). No late blocks at 61 %.
+  Not modelled: 1 wait state per external access (BCR; 150-340 accesses per sample), which costs the original chip voices, too.
+  Measured with changed MIDI notes only, single mode, no multi mode, no audio input, no vocoder.
+- External memory: X and Y share one window $80000-$bffff (AAR0). Used after boot: $80000-$82fff, $84c80-$9ffff in parts, $a8000-$a9fff, $b0000-$bffff
+  (delays, depends on the effect), together up to ~135K words of 24 bits; plus accesses to Y $1c0000-$1c07ff (AAR1, purpose unknown). To be settled first:
+  which addresses are the same physical RAM.
+- Would need: 68331 RAM in DDR3 behind a cache (no block RAM left next to the DSP's), ESAI, the panel (buttons, encoders, 2 x 20 LCD).
+- The firmware image in circulation has its bytes swapped (".232"): `dd conv=swab`. Program change reception is off, mqload switches it on by SysEx.
+
 ## Working rules
 - Compare with gearmulator bit by bit wherever possible. Say what was only simulated and what was confirmed on hardware.
 - Never publish firmware or data derived from it (.gitignore). No release if timing fails (build.sh). Commit after every working step.

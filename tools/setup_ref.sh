@@ -12,4 +12,6 @@ cmake -S ref/gearmulator -B ref/gearmulator/temp/interp -DCMAKE_BUILD_TYPE=Relea
 # Microwave II tools (tools/xtload): interpreter build with only the XT
 O=""; for x in 88EMU CANDYVERB DIGISPACE GOLDFINGER JADE JE8086 NODALRED2X NOVA OL3S OSIRUS OSTIRUS SONIQVX SXX330 VAVRA; do O="$O -Dgearmulator_SYNTH_$x=OFF"; done
 cmake -S ref/gearmulator -B ref/gearmulator/temp/xt -DCMAKE_BUILD_TYPE=Release -DDSP56K_FORCE_INTERPRETER=ON -Dgearmulator_BUILD_JUCEPLUGIN=OFF -Dgearmulator_SYNTH_XENIA=ON $O
+# microQ load measurement (tools/mqload): the same with only the microQ
+cmake -S ref/gearmulator -B ref/gearmulator/temp/mq -DCMAKE_BUILD_TYPE=Release -DDSP56K_FORCE_INTERPRETER=ON -Dgearmulator_BUILD_JUCEPLUGIN=OFF $O -Dgearmulator_SYNTH_XENIA=OFF -Dgearmulator_SYNTH_VAVRA=ON
 echo "ready. Put 1.mid and 2.mid into fw/virus and run sim/run_mid.sh fw/virus/1.mid fw/virus/2.mid, it makes releases/boot.rom for the other tests"

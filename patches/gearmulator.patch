@@ -36,10 +36,18 @@ index cbcf297..34b310c 100644
  			// this is a very hacky way to execute a DSP interrupt even though the DSP is halted. This case happens if the DSPs run too fast
  			// and are halted by the sync code, but the UC wants to inject an interrupt, which needs to be executed immediately.
 diff --git a/source/waldi/CMakeLists.txt b/source/waldi/CMakeLists.txt
-index 84cb1b0..f7d88d0 100644
+index 84cb1b0..3306636 100644
 --- a/source/waldi/CMakeLists.txt
 +++ b/source/waldi/CMakeLists.txt
-@@ -33,6 +33,7 @@ endif()
+@@ -14,6 +14,7 @@ if(${CMAKE_PROJECT_NAME}_SYNTH_VAVRA OR ${CMAKE_PROJECT_NAME}_SYNTH_GOLDFINGER)
+ 	add_subdirectory(common/mqConsoleLib EXCLUDE_FROM_ALL)
+ 	add_subdirectory(microq/mqTestConsole)
+ 	add_subdirectory(microq/mqPerformanceTest)
++	add_subdirectory(${CMAKE_SOURCE_DIR}/../../tools/mqload ${CMAKE_BINARY_DIR}/mqload)
+ 	add_subdirectory(q/qPerformanceTest)
+ 
+ 	if(${CMAKE_PROJECT_NAME}_BUILD_JUCEPLUGIN)
+@@ -33,6 +34,7 @@ endif()
  if(${CMAKE_PROJECT_NAME}_SYNTH_XENIA)
  	add_subdirectory(xt/xtLib EXCLUDE_FROM_ALL)
  	add_subdirectory(xt/xtTestConsole)
