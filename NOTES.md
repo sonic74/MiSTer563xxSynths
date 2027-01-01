@@ -443,4 +443,5 @@ reads gave the test pattern, a ramp. Not noticed because without the mode dump (
   before in steady state. Bit-identical: standard, `PROGS=1`, `FX=1`, `MULTI=1` (9.6 s, 389536 frames, about 25 minutes).
 - Fast check with real addresses: `MULTI=1 FXLOG=334000 xtdsp lower upper prefix`, then `sim/run_mw_fx.sh 24 prefix_fx.bin`.
 - Builds, setup slack HDMI / core in ns: seed 1 0.074/0.615, 3 0.286/0.786, 4 0.331/1.153, 5 0.606/0.722; about 33300 ALMs (80 %), 349 M10K (v1.0: 520).
-- On the MiSTer: b920651 seed 1 played the demo song without dropouts, also with the OSD open.
+- On the MiSTer: b920651 seed 1 played the demo song without dropouts, also with the OSD open. Seed 5 of the final version: sounds are right (reported by user); released as v1.1
+  (the Virus core in it is the one of v1.0, the smaller and faster Virus builds since then were not tried on hardware).
