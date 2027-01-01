@@ -29,7 +29,12 @@ module mw_knobs (
 	input  logic        req_ack
 );
 	`include "mw_cc_tab.svh"
-	logic [6:0] eb [256];                      // edit buffer: parameter values
+	// Edit buffer: parameter values, in block RAM. One write port: the dump first, a controller waits for a free clock (MIDI bytes are
+	// thousands of clocks apart). The value for a knob is ready 3 clocks after
+	// kn_start, when knob.sv takes it.
+	(* ramstyle = "M10K, no_rw_check" *) logic [6:0] eb [256];
+	logic [6:0] eb_q;
+	logic       cw; logic [7:0] cw_i; logic [6:0] cw_v;
 	logic        dump_w, want_clr;
 	logic [7:0]  dump_i; logic [6:0] dump_v;
 	initial for (int i = 0; i < 256; i++) eb[i] = 7'd0;
@@ -42,10 +47,17 @@ module mw_knobs (
 	logic [6:0]  ccn;
 	logic        kn_start, kn_done, busy;
 	logic [6:0]  kn_res, kn_cur, kn_max, kn_val, kn_min;
+	logic        kn_rd;
+	always_ff @(posedge clk) begin
+		eb_q <= eb[kn_idx]; kn_rd <= kn_start;
+		if (kn_rd) kn_cur <= (eb_q > kn_min) ? eb_q - kn_min : 7'd0;      // held: knob.sv needs it again at the end
+		if (dump_w || cw) eb[dump_w ? dump_i : cw_i] <= dump_w ? dump_v : cw_v;
+	end
 	logic [7:0]  kn_idx;
 	knob knob (.clk, .rst, .mode, .start(kn_start), .num(ccn), .val(kn_val), .cur(kn_cur), .max(kn_max), .done(kn_done), .result(kn_res));
 	always_ff @(posedge clk) begin
 		out_valid <= 1'b0; kn_start <= 1'b0;
+		if (!dump_w) cw <= 1'b0;
 		if (in_valid && !busy) begin
 			logic hold;
 			hold = 1'b0;
@@ -61,10 +73,9 @@ module mw_knobs (
 					pos <= 1'b0;
 					if (p[22]) begin
 						kn_idx <= p[21:14]; kn_min <= p[13:7];
-						if (mode == 2'd0) eb[p[21:14]] <= in_data[6:0];
+						if (mode == 2'd0) begin cw <= 1'b1; cw_i <= p[21:14]; cw_v <= in_data[6:0]; end
 						else begin
 							hold = 1'b1; busy <= 1'b1; kn_start <= 1'b1; kn_val <= in_data[6:0];
-							kn_cur <= (eb[p[21:14]] > p[13:7]) ? eb[p[21:14]] - p[13:7] : 7'd0;
 							kn_max <= p[6:0] - p[13:7];
 						end
 					end
@@ -75,10 +86,9 @@ module mw_knobs (
 		if (busy && kn_done) begin
 			logic [6:0] v;
 			v = kn_res + kn_min;
-			busy <= 1'b0; out_valid <= 1'b1; out_data <= {1'b0, v}; eb[kn_idx] <= v;
+			busy <= 1'b0; out_valid <= 1'b1; out_data <= {1'b0, v}; cw <= 1'b1; cw_i <= kn_idx; cw_v <= v;
 		end
-		if (dump_w) eb[dump_i] <= dump_v;
-		if (rst) begin rs <= 8'd0; pos <= 1'b0; sx <= 1'b0; busy <= 1'b0; end
+		if (rst) begin rs <= 8'd0; pos <= 1'b0; sx <= 1'b0; busy <= 1'b0; cw <= 1'b0; end
 	end
 
 	//------------------------------------------------------------------------------------------------

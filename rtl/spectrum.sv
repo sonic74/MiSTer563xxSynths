@@ -5,7 +5,7 @@ module spectrum #(parameter bit FS40K = 1'b0) (     // sample rate for the frequ
 	input  logic        strobe,             // audio sample
 	input  logic signed [15:0] l, r,
 	input  logic        start,              // once per video frame
-	input  logic [6:0]  col,                // read port for the display (combinational)
+	input  logic [6:0]  col,                // read port for the display, one clock later
 	output logic [7:0]  bar, peak
 );
 	(* ramstyle = "M10K" *) logic [35:0] tw [1024];     // {cos, sin}
@@ -48,8 +48,8 @@ module spectrum #(parameter bit FS40K = 1'b0) (     // sample rate for the frequ
 	// column evaluation
 	logic [6:0]  c; logic [9:0] bin, bend;
 	logic [26:0] ma, mi; logic [27:0] mag; logic [7:0] lg, best;
-	logic [7:0]  bars [96], peaks [96];
-	assign bar = bars[col]; assign peak = peaks[col];
+	// bars and peaks in block RAM: port A for the calculation (c is stable long before the values are used), port B for the display
+	logic        bw; logic [7:0] barc, peakc, nb;
 	function automatic logic [7:0] log8(input logic [27:0] m);          // 8 * log2(m), linear between the octaves
 		logic [4:0] e; logic [27:0] s;
 		e = 5'd0;
@@ -58,9 +58,12 @@ module spectrum #(parameter bit FS40K = 1'b0) (     // sample rate for the frequ
 		log8 = {e, s[26:24]};
 	endfunction
 	wire [7:0] val = (best > 8'd48) ? best - 8'd48 : 8'd0;              // display range
-	wire [7:0] fall = (bars[c] > 8'd3) ? bars[c] - 8'd3 : 8'd0;
-	wire [7:0] pfall = (peaks[c] != 8'd0) ? peaks[c] - 8'd1 : 8'd0;
+	wire [7:0] fall = (barc > 8'd3) ? barc - 8'd3 : 8'd0;
+	wire [7:0] pfall = (peakc != 8'd0) ? peakc - 8'd1 : 8'd0;
 	wire [7:0] nbar = (val > fall) ? val : fall;
+	assign bw = st == COLS && ph == 3'd7;
+	ram_tdp #(.AW(7), .DW(16)) levels (.clk, .we_a(bw), .re_a(1'b1), .a_a(c), .d_a({nb, (nb > pfall) ? nb : pfall}), .q_a({barc, peakc}),
+	                                   .we_b(1'b0), .re_b(1'b1), .a_b(col), .d_b(16'd0), .q_b({bar, peak}));
 
 	always_ff @(posedge clk) begin
 		we <= 1'b0;
@@ -103,7 +106,7 @@ module spectrum #(parameter bit FS40K = 1'b0) (     // sample rate for the frequ
 					bin <= bin + 10'd1;
 					if (bin + 10'd1 < bend) ph <= 3'd0;
 				end
-				3'd6: begin bars[c] <= nbar; peaks[c] <= (nbar > pfall) ? nbar : pfall; end
+				3'd6: nb <= nbar;
 				3'd7: begin
 					ph <= 3'd0; best <= 8'd0; c <= c + 7'd1; bin <= cb(c + 7'd1); bend <= cb(c + 7'd2);
 					if (c == 7'd95) st <= IDLE;
@@ -113,5 +116,5 @@ module spectrum #(parameter bit FS40K = 1'b0) (     // sample rate for the frequ
 		endcase
 		if (st == LOAD) db <= 54'd0;
 	end
-	initial begin st = IDLE; sb_wp = 11'd0; we = 1'b0; for (int i = 0; i < 96; i++) begin bars[i] = 8'd0; peaks[i] = 8'd0; end end
+	initial begin st = IDLE; sb_wp = 11'd0; we = 1'b0; end
 endmodule

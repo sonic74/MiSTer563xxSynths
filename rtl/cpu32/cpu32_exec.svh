@@ -560,18 +560,20 @@ else case (op)
 		6'd1: begin EXT <= bdat[15:0]; ea(IR[5:3], IR[2:0], sz, 6'd2); end
 		6'd2: begin ph <= 6'd3; bus(1'b0, sz, eaa, 32'd0, ST_EXEC); end
 		6'd3: begin sv <= bdat; ph <= 6'd4; bus(1'b0, sz, eaa + (sz == 2'd2 ? 32'd4 : sz == 2'd1 ? 32'd2 : 32'd1), 32'd0, ST_EXEC); end
-		default: begin
-			logic [31:0] cp, lo, hi;
-			logic c;
+		6'd4: begin                                                    // register, comparison and exception in steps of their own (timing)
+			logic [31:0] cp;
 			cp = rget(EXT[15:12]) & szmask(sz);
-			if (!EXT[15]) cp = sext(sz, cp);
-			lo = sext(sz, sv); hi = sext(sz, bdat);
-			Z <= (hi == cp) || (lo == cp);
-			c = ($signed(lo) <= $signed(hi)) ? ($signed(cp) < $signed(lo) || $signed(cp) > $signed(hi))
-			                                 : ($signed(cp) > $signed(hi) || $signed(cp) < $signed(lo));
-			C <= c;
-			if (c && EXT[11]) exception(8'd6, 2'd2); else `FIN;
+			dv <= EXT[15] ? cp : sext(sz, cp);
+			ph <= 6'd5;
 		end
+		6'd5: begin
+			logic [31:0] lo, hi;
+			lo = sext(sz, sv); hi = sext(sz, bdat);
+			Z <= (hi == dv) || (lo == dv);
+			C <= $signed(dv) < $signed(lo) || $signed(dv) > $signed(hi);
+			ph <= 6'd6;
+		end
+		default: if (C && EXT[11]) exception(8'd6, 2'd2); else `FIN;
 	endcase
 
 	//------------------------------------------------------------------------------------------------
