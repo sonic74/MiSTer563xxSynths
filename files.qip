@@ -23,6 +23,7 @@ set_global_assignment -name SYSTEMVERILOG_FILE rtl/interp8.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/spectrum.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/waveform.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/scope_view.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/label_view.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/param_display.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/multi_view.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/sound_bank.sv

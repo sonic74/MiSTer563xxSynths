@@ -1,5 +1,6 @@
 // Screen of the Microwave core, 640x480 at about 60 Hz (progressive or interlaced, see vid_timing.sv): the 2 x 40 character LCD of the front panel (5x8 dots, HD44780 font),
-// the MIDI LED left of it, the other LEDs and a level meter below, oscilloscope, spectrum and the wavetables being played, a message line (saving). Background red: wrong firmware file, dark yellow: no firmware.
+// MIDI LED, level meter and big dial right of it, below the keys of the dials, the pages, switches and envelope dials with their LEDs (label_view), then oscilloscope, spectrum and the
+// wavetables being played, in the lowest line the program keys or a message (saving). Background red: wrong firmware file, dark yellow: no firmware.
 module mw_video (
 	input  logic        clk,                      // 72 MHz
 	input  logic        il,                       // interlaced 15 kHz
@@ -9,6 +10,7 @@ module mw_video (
 	output logic [6:0]  lcd_ra,
 	input  logic [7:0]  lcd_rd,
 	input  logic [31:0] leds,
+	input  logic        shift, panel_off,         // Shift is held; the front panel does not react
 	input  logic        rom_bad, rom_loaded, rom_need2,
 	input  logic [3:0]  msg,                      // 0 = none, else see msg_text
 	input  logic        strobe,                   // audio, 40 kHz
@@ -27,10 +29,10 @@ module mw_video (
 	(* ramstyle = "M10K" *) logic [4:0] font [2048];     // all 256 characters: the texts of the demo song contain umlauts
 	`include "lcd_font_256.svh"
 
-	// LCD: x 80..559 (40 characters of 12 pixels: 5 dots of 2 pixels and a gap), y 26..79 (2 lines of 27: 8 dots of 3 pixels and a gap)
-	localparam X0 = 10'd80, Y0 = 10'd26;
+	// LCD: x 40..519 (40 characters of 12 pixels: 5 dots of 2 pixels and a gap), y 17..70 (2 lines of 27: 8 dots of 3 pixels and a gap)
+	localparam X0 = 10'd40, Y0 = 10'd17;
 	wire in_lcd = h >= X0 && h < X0 + 10'd480 && v >= Y0 && v < Y0 + 10'd54;
-	wire lcd_bg = h >= X0 - 10'd8 && h < X0 + 10'd488 && v >= Y0 - 10'd6 && v < Y0 + 10'd57;       // with a margin
+	wire lcd_bg = h >= X0 - 10'd8 && h < X0 + 10'd488 && v >= Y0 - 10'd5 && v < Y0 + 10'd56;       // with a margin
 	// column and pixel within the character counted along the line, dot row along the frame
 	logic [5:0] col; logic [3:0] cx; logic line; logic [4:0] ry; logic [2:0] dotrow;
 	always_ff @(posedge clk) if (ce_pix) begin
@@ -79,24 +81,16 @@ module mw_video (
 	// note: fq is looked up with the character of the previous clock (two pixel delay, the grid is shifted by two pixels)
 	wire dot = in2 && vis2 && cx2 < 4'd10 && fq[4 - cx2[3:1]];
 
-	// LEDs of the front panel: MIDI (0, green) left of the LCD, the others as squares of 10 pixels every 15 pixels from x 80, y 93:
-	// oscillator, filter, modulation, multi, utility, play page; Osc 2 Sync, Glide; envelope dials: Filter/Amplifier, Wave 1-4, Wave 5-8, Free
-	logic [4:0] ledn; logic [3:0] lx15;
-	always_ff @(posedge clk) if (ce_pix) begin
-		if (h == X0 - 10'd1) begin ledn <= 5'd1; lx15 <= 4'd0; end
-		else if (lx15 == 4'd14) begin lx15 <= 4'd0; ledn <= ledn + 5'd1; end
-		else lx15 <= lx15 + 4'd1;
-	end
-	wire in_led  = v >= 10'd93 && v < 10'd103 && h >= X0 && h < X0 + 10'd180 && lx15 < 4'd10;
-	logic lit;
-	always_comb case (ledn)
-		5'd1: lit = leds[1]; 5'd2: lit = leds[2]; 5'd3: lit = leds[3]; 5'd4: lit = leds[8]; 5'd5: lit = leds[9]; 5'd6: lit = leds[10];
-		5'd7: lit = leds[4]; 5'd8: lit = leds[11];
-		5'd9: lit = leds[12]; 5'd10: lit = leds[16]; 5'd11: lit = leds[17]; default: lit = leds[18];
-	endcase
-	wire in_midi = v >= 10'd46 && v < 10'd60 && h >= 10'd44 && h < 10'd58;
+	// keys, LEDs and names of the front panel in three groups, with a gap in the frame for the title
+	logic lab_on; logic [23:0] lab_rgb;
+	label_view #(.MW(1'b1)) labels (.clk, .h, .v, .shift, .off(panel_off), .hide(ms != 4'd0), .leds, .on(lab_on), .rgb(lab_rgb));
+	wire bx1 = h >= 10'd31 && h <= 10'd608, bx2 = h >= 10'd31 && h <= 10'd204, bx3 = h >= 10'd212 && h <= 10'd608;
+	wire by1 = v >= 10'd101 && v <= 10'd139, by2 = v >= 10'd150 && v <= 10'd188;
+	wire box = (v == 10'd101 && bx1 && !(h >= 10'd36 && h < 10'd84)) || (v == 10'd139 && bx1) || (by1 && (h == 10'd31 || h == 10'd608))
+	        || (v == 10'd150 && ((bx2 && !(h >= 10'd36 && h < 10'd108)) || (bx3 && !(h >= 10'd220 && h < 10'd340)))) || (v == 10'd188 && (bx2 || bx3))
+	        || (by2 && (h == 10'd31 || h == 10'd204 || h == 10'd212 || h == 10'd608));
 
-	// level meter right of the LEDs: peaks, falling once per frame, 256 pixels
+	// level meter right of the LCD: peaks, falling once per frame, 72 pixels
 	logic [15:0] pl, pr;
 	wire  [15:0] al = l[15] ? ~l : l, ar = r_in[15] ? ~r_in : r_in;
 	always_ff @(posedge clk) begin
@@ -104,18 +98,19 @@ module mw_video (
 		if (strobe) begin if (al > pl) pl <= al; if (ar > pr) pr <= ar; end
 	end
 	initial begin pl = 16'd0; pr = 16'd0; end
-	localparam MX = 10'd304;
-	wire in_ml = v >= 10'd91 && v < 10'd97, in_mr = v >= 10'd99 && v < 10'd105;
-	wire in_m  = (in_ml || in_mr) && h >= MX && h < MX + 10'd256;
-	wire m_on  = h < MX + {2'd0, in_ml ? pl[14:7] : pr[14:7]};
+	localparam MX = 10'd536;
+	wire in_ml = v >= 10'd30 && v < 10'd36, in_mr = v >= 10'd38 && v < 10'd44;
+	wire in_m  = (in_ml || in_mr) && h >= MX && h < MX + 10'd72;
+	logic [10:0] lvl; always_ff @(posedge clk) lvl <= {4'd0, in_ml ? pl[14:8] : pr[14:8]} * 11'd9;
+	wire m_on  = h < MX + {3'd0, lvl[10:4]};
 
 	always_ff @(posedge clk) if (ce_pix) begin
 		hs <= hs_c; vs <= vs_c; de <= de_c;
 		{r, g, b} <= !rom_loaded ? (rom_bad ? 24'h600000 : 24'h303000) : 24'h101018;
 		if (lcd_bg) {r, g, b} <= dot ? 24'h102010 : 24'h80c040;
-		if (in_led) {r, g, b} <= lit ? 24'hff3020 : 24'h301010;
-		if (in_midi) {r, g, b} <= leds[0] ? 24'h30f040 : 24'h103010;
-		if (in_m) {r, g, b} <= !m_on ? 24'h202028 : h >= MX + 10'd225 ? 24'hff4000 : 24'h20c040;
+		if (box) {r, g, b} <= 24'h304060;
+		if (lab_on) {r, g, b} <= lab_rgb;
+		if (in_m) {r, g, b} <= !m_on ? 24'h202028 : h >= MX + 10'd63 ? 24'hff4000 : 24'h20c040;
 		if (scope_on) {r, g, b} <= scope_rgb;
 		if (tab_on) {r, g, b} <= tab_rgb;
 		if (in_msg && dot) {r, g, b} <= 24'hd0d8f0;

@@ -92,12 +92,12 @@ int main(int argc, char** argv) {
 	const bool virus = name.find("virus") != std::string::npos; fs = virus ? 46875 : 40000;
 	audio = true; for(uint64_t n = 36000000; n; --n) tick();
 	Res a = run(0); ppm((name + "_a.ppm").c_str(), a);
-	int hgt[96]; for(int c = 0; c < 96; ++c) { hgt[c] = 0; for(int y = 288; y < 448; ++y) { const uint32_t p = a.img[y * 640 + 32 + c * (virus ? 6 : 3) + 1]; if(p == 0xff5020 || p == 0xe0c020 || p == 0x30c050 || p == 0x2080a0) ++hgt[c]; } }
+	int hgt[96]; for(int c = 0; c < 96; ++c) { hgt[c] = 0; for(int y = virus ? 288 : 328; y < 448; ++y) { const uint32_t p = a.img[y * 640 + 32 + c * (virus ? 6 : 3) + 1]; if(p == 0xff5020 || p == 0xe0c020 || p == 0x30c050 || p == 0x2080a0) ++hgt[c]; } }
 	int peaks = 0; printf(" spectrum:"); 
 	for(int c = 1; c < 95; ++c) if(hgt[c] > 40 && hgt[c] >= hgt[c - 1] && hgt[c] > hgt[c + 1]) { const double f0 = 30 * pow(20000 / 30.0, c / 96.0), f1 = 30 * pow(20000 / 30.0, (c + 1) / 96.0); printf(" column %d (%.0f-%.0f Hz) %d", c, f0, f1, hgt[c]);
 		const double w = peaks == 0 ? 1000 : 4000; CHECK(w > f0 * 0.93 && w < f1 * 1.07, "tone in the wrong column"); ++peaks; }
 	printf("\n"); CHECK(peaks == 2, "%d tones in the spectrum", peaks);
-	int tl = 0, tr = 0; for(int y = 119; y < 279; ++y) for(int x = 32; x < (virus ? 608 : 320); ++x) { const uint32_t p = a.img[y * 640 + x]; tl += p == 0x30e0ff; tr += p == 0xff8030; }
+	int tl = 0, tr = 0; for(int y = virus ? 119 : 198; y < (virus ? 279 : 318); ++y) for(int x = 32; x < (virus ? 608 : 320); ++x) { const uint32_t p = a.img[y * 640 + x]; tl += p == 0x30e0ff; tr += p == 0xff8030; }
 	printf(" waveform: %d pixels left, %d right\n", tl, tr); CHECK(tl > 1000 && tr > 1000, "no waveform");
 	printf(fails ? "%s: %d FAILS\n" : "%s: OK\n", name.c_str(), fails);
 	return fails ? 1 : 0;

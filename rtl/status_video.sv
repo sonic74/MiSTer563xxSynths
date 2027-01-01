@@ -87,9 +87,9 @@ module status_video (
 	wire on     = in_d && fq[3'd4 - cd];
 	wire tag    = on && (cc_ >= 5'd18) && (cc_ < 5'd20);
 	// level meters, 128 pixels, MIDI lamp
-	wire bar_l = (v >= 10'd70) && (v < 10'd78) && (h >= 10'd480) && (h < 10'd480 + {3'd0, pl[14:8]});
-	wire bar_r = (v >= 10'd82) && (v < 10'd90) && (h >= 10'd480) && (h < 10'd480 + {3'd0, pr[14:8]});
-	wire bar_bg = ((v >= 10'd70 && v < 10'd78) || (v >= 10'd82 && v < 10'd90)) && (h >= 10'd480) && (h < 10'd608);
+	wire bar_l = (v >= 10'd68) && (v < 10'd76) && (h >= 10'd480) && (h < 10'd480 + {3'd0, pl[14:8]});
+	wire bar_r = (v >= 10'd84) && (v < 10'd92) && (h >= 10'd480) && (h < 10'd480 + {3'd0, pr[14:8]});
+	wire bar_bg = ((v >= 10'd68 && v < 10'd76) || (v >= 10'd84 && v < 10'd92)) && (h >= 10'd480) && (h < 10'd608);
 	wire lampa = (v >= 10'd28) && (v < 10'd44) && (h >= 10'd592) && (h < 10'd608);
 
 	// waveform and spectrum, lines 118..448
@@ -98,6 +98,10 @@ module status_video (
 	logic fil_on, fil_shown; logic [23:0] fil_rgb;
 	filter_view filters (.clk, .ce_pix, .multi, .t_sx, .t_sy, .t_rd, .t_xa, .t_xd, .t_ya, .t_yd, .t_xq, .t_ra, .h, .v, .frame_end, .shown(fil_shown), .on(fil_on), .rgb(fil_rgb));
 	wire dim = fil_shown && v >= 10'd288 && v < 10'd448 && h >= 10'd32 && h < 10'd608;
+
+	// labels and keys
+	logic lab_on; logic [23:0] lab_rgb;
+	label_view labels (.clk, .h, .v, .shift(1'b0), .off(1'b0), .hide(1'b0), .leds(32'd0), .on(lab_on), .rgb(lab_rgb));
 
 	always_ff @(posedge clk) if (ce_pix) begin
 		de <= de_c; hs <= hs_c; vs <= vs_c;
@@ -110,5 +114,6 @@ module status_video (
 		if (bar_bg) {r, g, b} <= 24'h141c34;
 		if (bar_l || bar_r) {r, g, b} <= (h > 10'd592) ? 24'hff4000 : 24'h20c040;
 		if (lampa) {r, g, b} <= (lamp != 0) ? 24'h40a0ff : 24'h102040;
+		if (lab_on) {r, g, b} <= lab_rgb;
 	end
 endmodule

@@ -59,7 +59,7 @@ In the test pieces the output of the whole core is bit-identical to gearmulator'
 - Controllers are those of the Virus A, e.g. 40 cutoff, 42 resonance, 17 oscillator 1 shape. The display shows name and value.
 - **Komplete Kontrol template:** [`Virus A.nckk`](tools/Native%20Instruments/Virus%20A.nckk) for Native Instruments keyboards, 12 pages of 8 knobs with names.
 - Display, laid out like the original LCD: MIDI channel (blank: omni), bank and program (bank letter in lower case: changed and not saved), name.
-  Right of it: Virus model if a sound was made for a newer one, MIDI lamp, output level. Below: waveform (left cyan, right orange) and spectrum (30 Hz - 20 kHz).
+  Right of it: Virus model if a sound was made for a newer one, MIDI lamp, output level. Below: waveform (left cyan, right orange) and spectrum (30 Hz - 20 kHz), in the lowest line the keys.
   Over the spectrum: the response of the two filters, calculated from the filter values of the running sound (cyan where filter 1 shapes it, orange filter 2; dotted lines: cutoffs; two curves in split routing).
   It shows the newest note, in multi mode and the demo song one voice after the other.
 - Red background: wrong firmware. Dark yellow: no firmware, or the second file is missing.
@@ -152,7 +152,8 @@ Single sounds and multis, 10 voices, no voice expansion.
 - Controllers are those of the Microwave XT, e.g. 50 cutoff, 56 resonance, 57 volume.
 - **Komplete Kontrol template:** [`Microwave XT.nckk`](tools/Native%20Instruments/Microwave%20XT.nckk) for Native Instruments keyboards, 13 pages of 8 knobs with names.
 - OSD *Program change channel*: the MIDI channel on which keys, gamepad and OSD select programs in single mode; it should be the one the synthesizer receives on.
-- Display: the original's LCD with 2 x 40 characters, written by the firmware itself, left of it the green MIDI LED, below it the other LEDs of the front panel and the output level. Then waveform (left cyan, right orange), spectrum, and messages about saving.
+- Display: the original's LCD with 2 x 40 characters, written by the firmware itself, right of it the green MIDI LED and the output level. Below: the front panel with its LEDs and the keys for it (see [Front panel](#front-panel)), then waveform (left cyan, right orange) and spectrum.
+  The lowest line shows the keys for programs, or messages about saving.
 - Wavetable view, right half of the display: the wavetables in use as a landscape of their waves, the waves being played highlighted (oscillator 1 cyan, 2 orange), brighter when louder. One table in single mode, two in multi mode and the demo song, those with moving waves first.
 - Red background: wrong firmware. Dark yellow: no firmware, or the second file is missing.
 
@@ -170,7 +171,7 @@ Single sounds and multis, 10 voices, no voice expansion.
 - Changes you have not stored yet, such as a turned knob, do not light it.
 
 ### Front panel
-The buttons and dials of the original on the computer keyboard. The letters are those of a US keyboard; T, U and the others in use are in the same place on a German one.
+The buttons and dials of the original on the computer keyboard. The screen shows the keys with their functions and LEDs; the names of F1 to F5 change while Shift is held. The letters are those of a US keyboard; T, U and the others in use are in the same place on a German one.
 
 | Key | Button | With Shift held |
 |---|---|---|
@@ -193,9 +194,8 @@ The buttons and dials of the original on the computer keyboard. The letters are 
 - **Randomizer:** Shift + U, turn the big dial to *Randomize* (nine steps up, key 5), then Shift + U again. The result is a changed sound that is not stored yet; run it again for another one, or keep it with *Save sound* (key S), which **replaces** the sound of this program, or store it in another place. In this menu the arrow keys turn the big dial, too.
 - **Storing in another place:** Shift + F1, choose the place with dial 4 (keys 4 and R), then Shift + F1 again. This replaces the sound that was there. The big dial and the arrow keys choose between this sound and *All Edits*.
 - The envelope dials themselves have no keys, so F only changes the LED here. All envelopes can be edited on the pages of F3.
-- LEDs below the display, from the left: pages of oscillator, filter, modulation, multi, utility, play; Osc 2 Sync, Glide; envelope dials: filter/amplifier, wave 1-4, wave 5-8, free.
 - *Mode* on the play page switches between sound and multi like the original; the core does not notice this, so better use *Mode* in the OSD.
-- The front panel is off while the demo song plays.
+- The front panel is off while the demo song plays, its labels are dark then.
 
 ### Multi mode
 OSD *Mode: Multi* switches the firmware to multi mode, where each instrument of a multi has its own sound and MIDI channel. All share the 10 voices.
@@ -252,4 +252,4 @@ core. `sim/run_files.sh [bank|knob|send|x|m]`: files, saving, knobs, MIDI output
 
 ## Licence and credits
 GPL version 3, see [LICENSE](LICENSE). Written by Opus 5.6. Without gearmulator by The Usual Suspects these cores would not exist: it was the reference for all tests, and the instruction
-table and the LCD font are taken from it. `sys/` is the MiSTer framework. Access, Virus, Waldorf and Microwave are trademarks of their owners; this project is not connected with them.
+table and the LCD font are taken from it. The letters of the labels on the screen are from Terminus Font by Dimitar Toshkov Zhekov ([SIL Open Font License](rtl/label_font.LICENSE)). `sys/` is the MiSTer framework. Access, Virus, Waldorf and Microwave are trademarks of their owners; this project is not connected with them.

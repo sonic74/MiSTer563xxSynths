@@ -1,5 +1,5 @@
 // The wavetables being played, as a mesh of 61 waves (front: wave 0) with hidden lines removed, the waves of the sounding voices on top: wave 1 cyan,
-// wave 2 orange. Right half of the scope area: x 329..607, lines 119..447. One table, or two smaller pictures if the voices use several ones.
+// wave 2 orange. Right half of the scope area: x 329..607, lines 198..447. One table, or two smaller pictures if the voices use several ones.
 // Listens to the DSP (registered in mw_dsp_mem): writes into the wave memory (8 banks of 64 waves of 128 samples; the shorter copies behind them are not
 // needed), the wave read for voice k/2, oscillator k%2 before its result goes to Y $0c + k, the level of voice n in X $134 + 4 n ($800000 = silent).
 // Drawn into the hidden one of two picture buffers, they change places at the end of a video frame.
@@ -14,8 +14,8 @@ module mw_table_view (
 	output logic        on,
 	output logic [23:0] rgb
 );
-	localparam int W = 280, H = 329, N = W * H;
-	localparam logic [9:0] X0 = 10'd329, Y0 = 10'd119;
+	localparam int W = 280, H = 250, N = W * H;
+	localparam logic [9:0] X0 = 10'd329, Y0 = 10'd198;
 
 	// copy of the waves, 7 bits are enough here
 	logic [15:0] ra; logic [6:0] rq;
@@ -39,21 +39,21 @@ module mw_table_view (
 
 	// screen: the pixel behind h is read while h is there
 	wire  [9:0] vy = v - Y0;
-	wire  in_v = v >= Y0 && v < Y0 + 10'd329;
-	logic [9:0] sy; logic [3:0] sh;
+	wire  in_v = v >= Y0 && v < Y0 + 10'd250;
+	logic [9:0] sy; logic [3:0] sh; wire [3:0] sb = two_d ? sy[6:3] : sy[7:4];
 	always_ff @(posedge clk) begin
 		lb <= {vy[8:0], 8'd0} + {vy[8:0], 4'd0} + {vy[8:0], 3'd0} + (show ? 18'(N) : 18'd0);
 		da <= (in_v && h >= X0 - 10'd1 && h < X0 + 10'd278) ? lb + {8'd0, h - (X0 - 10'd1)} : 18'd0;
 		fq1 <= fq;
-		sy <= (two_d && vy >= 10'd169) ? vy - 10'd169 : vy; sh <= two_d ? sy[7:4] : sy[8:5];     // brighter to the front
+		sy <= (two_d && vy >= 10'd130) ? vy - 10'd130 : vy; sh <= sb - {2'd0, sb[3:2]};     // brighter to the front
 	end
 	logic [2:0] px; logic [9:0] hl;
 	always_ff @(posedge clk) begin hl <= h; if (h != hl) px <= fq1; end          // h moved on: fq1 belongs to the new one
 	wire in_p = in_v && h >= X0 && h < X0 + 10'd279;
-	wire edge_x = h == 10'd328 || h == 10'd608, edge_y = h >= 10'd328 && h <= 10'd608 && (v == 10'd118 || v == 10'd448 || (two_d && (v == 10'd279 || v == 10'd287)));
+	wire edge_x = h == 10'd328 || h == 10'd608, edge_y = h >= 10'd328 && h <= 10'd608 && (v == 10'd197 || v == 10'd448 || (two_d && (v == 10'd318 || v == 10'd327)));
 	always_comb begin
 		on = 1'b0; rgb = 24'd0;
-		if (edge_y || (edge_x && v >= 10'd118 && v <= 10'd448 && !(two_d && v > 10'd279 && v < 10'd287))) begin on = 1'b1; rgb = 24'h304060; end
+		if (edge_y || (edge_x && v >= 10'd197 && v <= 10'd448 && !(two_d && v > 10'd318 && v < 10'd327))) begin on = 1'b1; rgb = 24'h304060; end
 		if (in_p && px != 3'd0) begin
 			on = 1'b1;
 			case (px)
@@ -80,9 +80,9 @@ module mw_table_view (
 	(* ramstyle = "MLAB, no_rw_check" *) logic [9:0] hor [512]; logic [9:0] hq, hv; logic hw; logic [8:0] ha; logic [9:0] hd;
 	always_ff @(posedge clk) begin if (hw) hor[ha] <= hd; hq <= hor[x[8:0]]; end
 	wire [2:0] bank = pic ? b : a;
-	wire signed [10:0] dy = two ? 11'(({5'd0, w, 1'b0} + {6'd0, w}) >> 1) : 11'({3'd0, w, 2'd0});
-	wire signed [10:0] y0 = !two ? 11'sd288 : pic ? 11'sd296 : 11'sd127;
-	wire signed [11:0] big9 = 12'(sm) * 12'sd9;
+	wire signed [10:0] dy = two ? 11'({5'd0, w}) : 11'({4'd0, w, 1'b0} + {5'd0, w});
+	wire signed [10:0] y0 = !two ? 11'sd214 : pic ? 11'sd220 : 11'sd90;
+	wire signed [11:0] big7 = 12'(sm) * 12'sd7;
 	// a point: address in two steps
 	logic p0, p1; logic [8:0] py; logic [9:0] pxx, px1; logic [2:0] pcl, pcl1; logic [17:0] pl;
 	wire vis = over || yy < $signed({1'b0, hv});
@@ -151,7 +151,7 @@ module mw_table_view (
 			S_RD0: begin ra <= {bank, w, s}; st <= S_RD1; end
 			S_RD1: st <= S_RD2;
 			S_RD2: begin sm <= {rq, 1'b0}; st <= S_AMP; end
-			S_AMP: begin am <= two ? 7'(sm >>> 2) : 7'(big9 >>> 5); st <= S_Y; end
+			S_AMP: begin am <= two ? 7'(big7 >>> 5) : 7'(sm >>> 2); st <= S_Y; end
 			S_Y: begin yn <= y0 - dy - 11'(am) + {10'd0, second}; mid <= s != 7'd0 && !s[0]; st <= S_COL; end
 			S_COL: begin                                                             // x = 3/2 s: every second step has a column in between
 				yt <= mid ? 11'((yn + yo) >>> 1) : yn; yp <= first ? yn : yo;

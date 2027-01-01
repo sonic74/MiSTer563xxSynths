@@ -250,7 +250,7 @@ reg        scope_stb;
 always @(posedge clk_sys) begin scope_stb <= audio_strobe; scope_l <= audio4[23:8]; scope_r <= audio4[71:56]; end
 mw_video mw_video (
 	.clk(clk_sys), .il(status[13]), .ce_pix(CE_PIXEL), .hs(VGA_HS), .vs(VGA_VS), .de(VGA_DE), .f1(VGA_F1), .r(VGA_R), .g(VGA_G), .b(VGA_B),
-	.lcd_ra, .lcd_rd, .leds, .rom_bad, .rom_loaded, .rom_need2, .msg, .strobe(scope_stb), .l(scope_l), .r_in(scope_r),
+	.lcd_ra, .lcd_rd, .leds, .shift(pn_btn[0]), .panel_off(demo_on), .rom_bad, .rom_loaded, .rom_need2, .msg, .strobe(scope_stb), .l(scope_l), .r_in(scope_r),
 	.wv_we, .wv_a, .wv_d, .rs_we, .rs_k, .rs_w, .lv_we, .lv_n, .lv_c, .multi(status[3] | demo_on)
 );
 // on: loading, or sounds that are not on the SD card yet; MIDI flashes on top
