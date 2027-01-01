@@ -153,7 +153,8 @@ module dsp56k_core
 	np_op_t      iq_op [4];
 	logic        f2_v, f2_tag, f2_lp;       // second fetch stage
 	logic [23:0] f2_w, f2_pc;
-	np_op_t      f2_op;
+	np_op_t      f2_op, f1_op;              // predecoded in front of the F2 register: the rest of D has the whole clock (timing)
+	logic        f2_len2;
 	logic [2:0]  iq_cnt;
 	logic        iq_fp [4];               // fetch continued at the predicted target behind this word
 	logic [23:0] iq_t [4];                // predicted return address (RTS)
@@ -196,7 +197,6 @@ module dsp56k_core
 	assign f_addr = fpc;
 
 	// the decoder sees the word arriving from F2 if the queue does not hold it yet
-	wire         f2_len2 = is_len2(f2_w, f2_op);
 	wire         byp0 = (iq_cnt == 3'd0), byp1 = (iq_cnt <= 3'd1);
 	wire [23:0]  q0_w = byp0 ? f2_w : iq_w[0];
 	wire [23:0]  q1_w = byp1 ? f2_w : iq_w[1];
@@ -216,7 +216,7 @@ module dsp56k_core
 		ud.bh = byp0 ? f2_bh : iq_bh[0];
 		ud.fpred = d_len2 ? q1_fp : q0_fp;
 	end
-	assign f2_op = np_decode(f2_w);
+	assign f1_op = np_decode(f_data);
 	assign d_go = d_avail && (!va || a_go);
 
 	always_ff @(posedge clk) begin
@@ -261,7 +261,7 @@ module dsp56k_core
 		f2_bh <= bht[f_ipc[7:0]];
 		if (commit && (u2.cls == C_JCC || u2.cls == C_BT))
 			bht[u2.pc[7:0]] <= taken ? ((u2.bh == 2'd3) ? 2'd3 : u2.bh + 2'd1) : ((u2.bh == 2'd0) ? 2'd0 : u2.bh - 2'd1);
-		f2_v <= f_inflight; f2_w <= f_data; f2_pc <= f_ipc; f2_tag <= f_itag; f2_lp <= f_ilp;
+		f2_v <= f_inflight; f2_w <= f_data; f2_op <= f1_op; f2_len2 <= is_len2(f_data, f1_op); f2_pc <= f_ipc; f2_tag <= f_itag; f2_lp <= f_ilp;
 		iq_cnt <= cnt;
 		f_inflight <= f_req;
 		f_ipc <= fpc; f_itag <= (int_fcnt != 2'd0); f_ilp <= f_loop;
