@@ -57,6 +57,7 @@ In the test pieces the output of the whole core is bit-identical to gearmulator'
 
 - Single and multi mode with 16-bit stereo output at the usual MiSTer audio outputs. Notes, controllers, pitch bend, program change; bank select is CC 32 (0 = A, 1 = B ...).
 - Controllers are those of the Virus A, e.g. 40 cutoff, 42 resonance, 17 oscillator 1 shape. The display shows name and value.
+- **Komplete Kontrol template:** [`Virus A.nckk`](tools/Native%20Instruments/Virus%20A.nckk) for Native Instruments keyboards, 12 pages of 8 knobs with names.
 - Display, laid out like the original LCD: MIDI channel (blank: omni), bank and program (bank letter in lower case: changed and not saved), name.
   Right of it: Virus model if a sound was made for a newer one, MIDI lamp, output level. Below: waveform (left cyan, right orange) and spectrum (30 Hz - 20 kHz).
 - Red background: wrong firmware. Dark yellow: no firmware, or the second file is missing.
@@ -146,7 +147,8 @@ Single sounds and multis, 10 voices, no voice expansion.
 | D | - | demo song on / off (also in the OSD) |
 
 - Stereo output (the synthesizer's main output) at the usual MiSTer audio outputs. Notes, controllers, pitch bend, program change; bank select is CC 32 (0 = A, 1 = B).
-- Controllers are those of the Microwave XT, e.g. 50 cutoff, 56 resonance, 57 volume. `tools/Native Instruments/Microwave XT.nckk` is a Komplete Kontrol template with 13 pages of knobs.
+- Controllers are those of the Microwave XT, e.g. 50 cutoff, 56 resonance, 57 volume.
+- **Komplete Kontrol template:** [`Microwave XT.nckk`](tools/Native%20Instruments/Microwave%20XT.nckk) for Native Instruments keyboards, 13 pages of 8 knobs with names.
 - OSD *Program change channel*: the MIDI channel on which keys, gamepad and OSD select programs in single mode; it should be the one the synthesizer receives on.
 - Display: the original's LCD with 2 x 40 characters, written by the firmware itself, left of it the green MIDI LED, below it the other LEDs of the front panel and the output level. Then waveform (left cyan, right orange), spectrum, and messages about saving.
 - Red background: wrong firmware. Dark yellow: no firmware, or the second file is missing.
