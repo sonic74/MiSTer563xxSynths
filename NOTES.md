@@ -480,7 +480,7 @@ Tool: `tools/vatrace/vasnap.cpp` (events in, memory copies, every filter calcula
   LP+LP 0.3, with balance 0.4-0.55 dB. Two low-passes in series only comparable down to about -50 dB (the harmonics are below the noise floor there). Without saturation.
 - Envelope, both LFO amounts (CC 88, 89) and knob are in the values, separately for each voice (three notes 0.2 s apart: three sweeps).
 
-### Filter curve of the Virus (2027-01-01, not tried on hardware yet)
+### Filter curve of the Virus (2027-01-01; seed 2 runs on the MiSTer, screenshots of the demo song)
 rtl/filter_view.sv listens to the stores and loads of the DSP (registered copies out of dsp_mem) and draws over the dimmed spectrum; drawing and choice only, the sound is not touched.
 - Floating point unit (18 bit mantissa, one multiplier) with a program of 130 instructions made by tools/gen/gen_filter.py: sine and cosine by series, N/D of both filters as complex numbers,
   the combination by routing, logarithms. Up to 321 k of 1.2 M clocks per picture, one picture buffer of 576 x 10 bits per curve, finished before the beam comes to the spectrum.

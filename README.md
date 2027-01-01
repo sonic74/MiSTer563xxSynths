@@ -12,9 +12,9 @@ unmodified on an FPGA implementation of the DSP, which was compared with the emu
 | DSP | Motorola DSP56303, 72 MHz | Motorola DSP56303, 72 MHz (81.92 MHz in the original) |
 | Controller | 8051 family (not Motorola); its tasks are done by own logic | Motorola MC68331 (CPU32) with timers and serial ports, runs the original program |
 | Sample rate | 46.875 kHz | 40 kHz |
-| Logic (ALMs, of 41,910) | 25,500 (61 %) | 33,900 (81 %) |
-| Block RAM (M10K, of 553) | 522 (94 %) | 475 (86 %) |
-| DSP blocks (of 112) | 43 (38 %) | 52 (46 %) |
+| Logic (ALMs, of 41,910) | 25,700 (61 %) | 33,900 (81 %) |
+| Block RAM (M10K, of 553) | 525 (95 %) | 475 (86 %) |
+| DSP blocks (of 112) | 46 (41 %) | 52 (46 %) |
 
 FPGA resources of the Cyclone V SE in the DE10-Nano, including the MiSTer framework.
 
@@ -60,6 +60,8 @@ In the test pieces the output of the whole core is bit-identical to gearmulator'
 - **Komplete Kontrol template:** [`Virus A.nckk`](tools/Native%20Instruments/Virus%20A.nckk) for Native Instruments keyboards, 12 pages of 8 knobs with names.
 - Display, laid out like the original LCD: MIDI channel (blank: omni), bank and program (bank letter in lower case: changed and not saved), name.
   Right of it: Virus model if a sound was made for a newer one, MIDI lamp, output level. Below: waveform (left cyan, right orange) and spectrum (30 Hz - 20 kHz).
+  Over the spectrum: the response of the two filters, calculated from the filter values of the running sound (cyan where filter 1 shapes it, orange filter 2; dotted lines: cutoffs; two curves in split routing).
+  It shows the newest note, in multi mode and the demo song one voice after the other.
 - Red background: wrong firmware. Dark yellow: no firmware, or the second file is missing.
 
 **User LED** of the MiSTer:
