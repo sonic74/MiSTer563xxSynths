@@ -462,3 +462,15 @@ Mesh of waves 0-60 of a bank with hidden lines removed, waves of the sounding vo
 - Builds, setup slack HDMI / core in ns: seed 1 0.336/0.871, 3 0.406/0.773, 4 **-0.149**/0.845, 5 0.334/0.916; about 34,050 ALMs (81 %), 450 M10K.
 - Improved version: `tb <recording> choice 1 1` (sim/mw_table) plays the choice of the banks alone, a whole song in seconds. 107 pictures equal to the painted ones. The brightness steps in
   mw_dsp_mem were not compared with the emulator again (same place as the sounding flag). Builds, HDMI / core: seed 1 **hold -0.049**, 3 0.144/0.876, 4 0.231/0.651, 5 0.073/0.854; 475 M10K (86 %).
+
+### Filters of the Virus as a curve over the spectrum: where the values are (2027-01-01, emulator only, nothing built yet)
+Chosen layout: waveform and spectrum stay at full width, the response of the filters of one voice on top of the dimmed spectrum (cyan = filter 1, orange = filter 2, dotted lines = cutoffs).
+Tool: `tools/vatrace/vasnap.cpp` (events in, memory copies, every filter calculation with its voice, who reads/writes an address; build: target vasnap in ref/gearmulator/temp/interp).
+- The program calculates complete second order filters, per voice and for both filters (subroutine $27c79, one pass after the other into the same buffer): X $620-$624 = b2, b1, b0 (1:2:1 etc.), a1, a2;
+  H = 2 (b0 + b1/z + b2/z^2) / (1 - 2 (a1/z + a2/z^2)) at 46875 Hz. $622 is written last. First pass after the write of $2ddcc = filter 1, second = filter 2. $2ddcc = address of the voice's state
+  ($2f919 + $35 * n). Resonance gain and balance are already in b.
+- y $2ddc6 / $2ddc7 = cutoff after all modulation, $2ddc8 / $2ddc9 resonance, $2ddcb = mix m of filter 1: serial (m = 0) F1 * F2; Ser 6 F1^2 * F2 (filter 1 is used twice); parallel 2 m F1 + F2;
+  split: each filter has its own source, two curves. Balance below the middle/above it in the serial routings was not measured.
+- Measured against the emulator's audio (saw at 32.7 Hz, 359 harmonics, filter / open filter): LP 0.8, HP 0.02, BP 0.06, BS 0.16 dB deviation; serial LP+HP 0.45, Ser 6 LP+HP 0.27, parallel LP+HP 0.08,
+  LP+LP 0.3, with balance 0.4-0.55 dB. Two low-passes in series only comparable down to about -50 dB (the harmonics are below the noise floor there). Without saturation.
+- Envelope, both LFO amounts (CC 88, 89) and knob are in the values, separately for each voice (three notes 0.2 s apart: three sweeps).
