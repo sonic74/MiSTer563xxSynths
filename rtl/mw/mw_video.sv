@@ -15,14 +15,15 @@ module mw_video (
 	input  logic [15:0] l, r_in,
 	input  logic        wv_we, input logic [16:0] wv_a, input logic [7:0] wv_d,        // for the wavetables, see mw_table_view
 	input  logic        rs_we, input logic [4:0]  rs_k, input logic [8:0] rs_w,
-	input  logic        lv_we, input logic [3:0]  lv_n, input logic       lv_on
+	input  logic        lv_we, input logic [3:0]  lv_n, input logic [1:0] lv_c,
+	input  logic        multi                                                         // multi mode: two tables
 );
 	logic [9:0] h, v; logic hs_c, vs_c, de_c, frame_end;
 	vid_timing timing (.clk, .il, .ce_pix, .h, .v, .hs(hs_c), .vs(vs_c), .de(de_c), .f1, .frame_end);
 	logic scope_on; logic [23:0] scope_rgb;
 	scope_view #(.FS40K(1'b1), .HALF(1'b1)) scope (.clk, .ce_pix, .h, .v, .frame_end, .strobe, .l(l), .r(r_in), .on(scope_on), .rgb(scope_rgb));
 	logic tab_on; logic [23:0] tab_rgb;
-	mw_table_view tables (.clk, .wv_we, .wv_a, .wv_d, .rs_we, .rs_k, .rs_w, .lv_we, .lv_n, .lv_on, .h, .v, .frame_end, .on(tab_on), .rgb(tab_rgb));
+	mw_table_view tables (.clk, .wv_we, .wv_a, .wv_d, .rs_we, .rs_k, .rs_w, .lv_we, .lv_n, .lv_c, .multi, .h, .v, .frame_end, .on(tab_on), .rgb(tab_rgb));
 	(* ramstyle = "M10K" *) logic [4:0] font [2048];     // all 256 characters: the texts of the demo song contain umlauts
 	`include "lcd_font_256.svh"
 

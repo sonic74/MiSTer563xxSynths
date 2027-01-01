@@ -45,7 +45,7 @@ module mw_dsp_mem (
 	// for the picture of the wavetables, see mw_table_view
 	output logic        wv_we, output logic [16:0] wv_a, output logic [7:0] wv_d,
 	output logic        rs_we, output logic [4:0]  rs_k, output logic [8:0] rs_w,
-	output logic        lv_we, output logic [3:0]  lv_n, output logic       lv_on,
+	output logic        lv_we, output logic [3:0]  lv_n, output logic [1:0] lv_c,
 
 	// DDR3 for the effects, see mw_fx_mem
 	input  logic        fx_busy,
@@ -109,7 +109,7 @@ module mw_dsp_mem (
 		wv_we <= !rst && (sxe || sye); wv_a <= sye ? s_ya[16:0] : s_xa[16:0]; wv_d <= sye ? s_yd[23:16] : s_xd[23:16];
 		if (m_rdy && is_wave(m_ya)) lastw <= m_ya[16:8];
 		rs_we <= !rst && s_y && rsa < 24'd20; rs_k <= rsa[4:0]; rs_w <= lastw;
-		lv_we <= !rst && s_x && lva < 24'd40 && lva[1:0] == 2'd0; lv_n <= lva[5:2]; lv_on <= lvd[23:15] != 9'd0;
+		lv_we <= !rst && s_x && lva < 24'd40 && lva[1:0] == 2'd0; lv_n <= lva[5:2]; lv_c <= lvd[23:20] != 4'd0 ? 2'd3 : lvd[19:18] != 2'd0 ? 2'd2 : {1'b0, lvd[17:15] != 3'd0};   // 1/16, 1/64, 1/512
 	end
 
 	logic [23:0] pa_q, pb_q, xq, yq, xdq;

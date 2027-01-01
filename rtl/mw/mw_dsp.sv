@@ -30,7 +30,7 @@ module mw_dsp #(
 	// for the picture of the wavetables (mw_table_view)
 	output logic        wv_we, output logic [16:0] wv_a, output logic [7:0] wv_d,
 	output logic        rs_we, output logic [4:0]  rs_k, output logic [8:0] rs_w,
-	output logic        lv_we, output logic [3:0]  lv_n, output logic       lv_on,
+	output logic        lv_we, output logic [3:0]  lv_n, output logic [1:0] lv_c,
 
 	// DDR3 for the effects memory (mw_fx_mem)
 	input  logic        fx_busy,

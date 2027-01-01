@@ -114,7 +114,7 @@ wire [28:0] ra_addr;
 wire [63:0] ra_din, fx_din;
 wire  [7:0] ra_be, fx_be;
 wire [16:1] fx_addr;
-wire        wv_we, rs_we, lv_we, lv_on; wire [16:0] wv_a; wire [7:0] wv_d; wire [4:0] rs_k; wire [8:0] rs_w; wire [3:0] lv_n;      // what the voices play, for the picture
+wire        wv_we, rs_we, lv_we; wire [1:0] lv_c; wire [16:0] wv_a; wire [7:0] wv_d; wire [4:0] rs_k; wire [8:0] rs_w; wire [3:0] lv_n;      // what the voices play, for the picture
 mw_ddr_mux mw_ddr_mux (
 	.clk(clk_sys), .a_rd(ra_rd), .a_we(ra_we), .a_addr(ra_addr), .a_din(ra_din), .a_be(ra_be), .a_busy(ra_busy), .a_valid(ra_valid),
 	.b_rd(fx_rd), .b_we(fx_we), .b_addr({4'b0011, 7'd0, 2'b10, fx_addr}), .b_din(fx_din), .b_be(fx_be), .b_busy(fx_busy), .b_valid(fx_valid),
@@ -231,7 +231,7 @@ mw_core #(.CLK_HZ(72_000_000)) mw_core (
 	.midi_rx_valid(rx_valid), .midi_rx_data(rx_data), .midi_tx_valid(tx_valid), .midi_tx_data(tx_data),
 	.buttons({3'd0, demo_btn} | pn_btn), .enc(enc), .enc_taken(enc_taken), .lcd_title, .lcd_demo, .lcd_ra, .lcd_rd, .leds, .lcd_changed(),
 	.audio4, .audio_strobe,
-	.wv_we, .wv_a, .wv_d, .rs_we, .rs_k, .rs_w, .lv_we, .lv_n, .lv_on,
+	.wv_we, .wv_a, .wv_d, .rs_we, .rs_k, .rs_w, .lv_we, .lv_n, .lv_c,
 	.fx_busy, .fx_rd, .fx_we, .fx_addr, .fx_din, .fx_be, .fx_dout(DDRAM_DOUT), .fx_valid,
 	.dbg_insn(), .dbg_pc(), .dbg_bad(), .dbg_dsp_unimpl()
 );
@@ -251,7 +251,7 @@ always @(posedge clk_sys) begin scope_stb <= audio_strobe; scope_l <= audio4[23:
 mw_video mw_video (
 	.clk(clk_sys), .il(status[13]), .ce_pix(CE_PIXEL), .hs(VGA_HS), .vs(VGA_VS), .de(VGA_DE), .f1(VGA_F1), .r(VGA_R), .g(VGA_G), .b(VGA_B),
 	.lcd_ra, .lcd_rd, .leds, .rom_bad, .rom_loaded, .rom_need2, .msg, .strobe(scope_stb), .l(scope_l), .r_in(scope_r),
-	.wv_we, .wv_a, .wv_d, .rs_we, .rs_k, .rs_w, .lv_we, .lv_n, .lv_on
+	.wv_we, .wv_a, .wv_d, .rs_we, .rs_k, .rs_w, .lv_we, .lv_n, .lv_c, .multi(status[3] | demo_on)
 );
 // on: loading, or sounds that are not on the SD card yet; MIDI flashes on top
 midi_led midi_led (.clk(clk_sys), .valid(rx_valid), .data(rx_data), .base(ioctl_download | fl_pending), .led(LED_USER));
