@@ -494,7 +494,8 @@ rtl/filter_view.sv listens to the stores and loads of the DSP (registered copies
 rtl/label_view.sv, both cores: text layer in cells of 8 x 14 pixels (large, because thin lines flicker at 15 kHz interlaced), always visible. Texts, styles and font are made by tools/gen/gen_labels.py;
 adding or moving a label needs only this script (and the rows in YM / YV). Microwave: LEDs are cells, too; names of F1-F5 from row 11 while Shift is held; dark in the demo song.
 - Keys of the four dials are below their values: the firmware's pages have four columns of 10 characters (xtpanel). Frames of the groups: mw_video.
-- Microwave: waveform and spectrum 120 instead of 160 lines (HALF in scope_view; spectrum 1 dB per line), wavetables 250 lines (mw_table_view: H, y0, dy, am), LCD at the left edge.
+- Microwave: waveform and spectrum 144 instead of 160 lines (HALF in scope_view; spectrum 0.86 dB per line), wavetables 298 lines (mw_table_view: H, y0, dy, am), LCD at the left edge.
 - Tests: run_video OK (both, progressive = interlaced), run_mw_table 45 pictures equal. Pictures of other states: environment variables of sim/mw_table/tb.cpp.
-- Microwave builds (HDMI / core ns): seed 1 0.114/0.576, 3 0.414/0.902, 4 0.515/0.522, 5 0.536/0.811; 34,000 ALMs (81 %), 463 M10K, 52 DSP blocks.
+- The first version (120 lines) had a group "Envelope dials" (LEDs 12, 16-18, key F). Removed: there are no such dials here, the key does nothing for the sound (it still works, not documented in the README).
+- Microwave builds of that version (HDMI / core ns): seed 1 0.114/0.576, 3 0.414/0.902, 4 0.515/0.522, 5 0.536/0.811; 34,000 ALMs (81 %), 463 M10K, 52 DSP blocks.
   First Virus builds failed: Quartus reads the `include of the other generate branch, too, so both text tables must be in rtl/ (run_video now searches only the folders of each project).

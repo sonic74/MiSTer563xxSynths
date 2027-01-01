@@ -13,7 +13,7 @@ module label_view #(parameter bit MW = 1'b0) (
 	(* ramstyle = "M10K" *) logic [7:0] font [2048];
 	`include "label_font.svh"
 	logic [3:0] row, y; logic vis;
-	localparam logic [9:0] YM [11] = '{10'd13, 10'd46, 10'd61, 10'd76, 10'd94, 10'd109, 10'd123, 10'd143, 10'd158, 10'd172, 10'd455};
+	localparam logic [9:0] YM [11] = '{10'd13, 10'd46, 10'd61, 10'd76, 10'd94, 10'd109, 10'd123, 10'd1000, 10'd1000, 10'd1000, 10'd455};
 	localparam logic [9:0] YV [11] = '{10'd29, 10'd65, 10'd81, 10'd1000, 10'd1000, 10'd1000, 10'd1000, 10'd1000, 10'd1000, 10'd1000, 10'd455};
 	always_ff @(posedge clk) begin
 		vis <= 1'b0;

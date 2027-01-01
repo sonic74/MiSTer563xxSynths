@@ -10,7 +10,7 @@
 #include "Vtop.h"
 #include "Vtop___024root.h"
 #define V(x) T->rootp->top__DOT__v__DOT__tables__DOT__##x
-static const int W = 280, H = 250;
+static const int W = 280, H = 298;
 int main(int argc, char** argv)
 {
 	auto* T = new Vtop; T->il = 0; T->clk = 0; T->eval(); std::vector<uint32_t> d; { FILE* f = fopen(argv[1], "rb"); uint32_t x; while(fread(&x, 4, 1, f) == 1) d.push_back(x); }
@@ -44,10 +44,10 @@ int main(int argc, char** argv)
 		std::fill(o.begin(), o.end(), 0);
 		for(int p = 0; p <= int(two); ++p)
 		{
-			const int bank = p ? b : a, y0 = two ? (p ? 220 : 90) : 214; std::vector<uint8_t> q(W * H, 0);
+			const int bank = p ? b : a, y0 = two ? (p ? 256 : 102) : 254; std::vector<uint8_t> q(W * H, 0);
 			auto row = [&](int w, int col, int ofs)
 			{
-				int yo = 0; std::vector<int> ys; for(int s = 0; s < 128; ++s) { const int sm = (mem[(bank << 14) | (w << 8) | s] >> 1) * 2; const int y = y0 - (two ? w : w * 3) - (two ? (sm * 7) >> 5 : sm >> 2) + ofs; if(s && !(s & 1)) ys.push_back((y + yo) >> 1); ys.push_back(y); yo = y; }
+				int yo = 0; std::vector<int> ys; for(int s = 0; s < 128; ++s) { const int sm = (mem[(bank << 14) | (w << 8) | s] >> 1) * 2; const int y = y0 - (two ? w : (w * 7) >> 1) - ((sm * 9) >> 5) + ofs; if(s && !(s & 1)) ys.push_back((y + yo) >> 1); ys.push_back(y); yo = y; }
 				for(size_t c = 0; c < ys.size(); ++c)
 				{
 					const int x = 4 + int(c) + w + (w >> 2); int y = ys[c], e = c ? ys[c - 1] : y; const int top = y == e ? y : y < e ? y : e + 1, bot = y == e ? y : y < e ? e - 1 : y;
@@ -73,7 +73,7 @@ int main(int argc, char** argv)
 			if(f < 2) { while(V(st)) tick(); maxb = std::max(maxb, busy); paint(next, V(a), V(b), V(two)); continue; }
 			want.clear(); want.resize(W * H); paint(want, V(a), V(b), V(two_d)); twos += V(two_d); const int pa = V(a), pb = V(b);
 			for(;;) { tick(); if(!T->ce_pix) continue; if(T->de && !pde) { ++y; x = 0; } if(T->de && y >= 0 && y < 480 && x < 640) img[y * 640 + x++] = (T->r << 16) | (T->g << 8) | T->b; pde = T->de; if(y == 479 && x == 640) break; }
-			int df = 0, lit = 0; for(int yy = 0; yy < H; ++yy) for(int xx = 0; xx < 279; ++xx) { const uint32_t p = img[(198 + yy) * 640 + 329 + xx]; const int c = p == 0x101018 ? 0 : p == 0x1c7c98 ? 1 : p == 0x28b0d0 ? 2 : p == 0x40f0ff ? 3 : p == 0x985020 ? 5 : p == 0xd06c28 ? 6 : p == 0xff9038 ? 7 : 4; const bool fr = V(two_d) && (yy == 120 || yy == 129); lit += c && c != 4; if(!fr && c != want[yy * W + xx]) { if(!df++) printf("  first difference at x %d y %d: %d, expected %d\n", xx, yy, c, want[yy * W + xx]); } }
+			int df = 0, lit = 0; for(int yy = 0; yy < H; ++yy) for(int xx = 0; xx < 279; ++xx) { const uint32_t p = img[(150 + yy) * 640 + 329 + xx]; const int c = p == 0x101018 ? 0 : p == 0x1c7c98 ? 1 : p == 0x28b0d0 ? 2 : p == 0x40f0ff ? 3 : p == 0x985020 ? 5 : p == 0xd06c28 ? 6 : p == 0xff9038 ? 7 : 4; const bool fr = V(two_d) && (yy == 144 || yy == 153); lit += c && c != 4; if(!fr && c != want[yy * W + xx]) { if(!df++) printf("  first difference at x %d y %d: %d, expected %d\n", xx, yy, c, want[yy * W + xx]); } }
 			if(df) ++bad; printf("record %d: banks %d %d, %s, %d pixels of played waves, %d different\n", n, pa, pb, V(two_d) ? "two" : "one", lit, df);
 			if(cmp++ % every == 0) { char fn[300]; sprintf(fn, "%s_%03d.ppm", pre.c_str(), cmp - 1); FILE* q = fopen(fn, "wb"); fprintf(q, "P6 640 480 255\n"); for(uint32_t p : img) { uint8_t b[3] = {uint8_t(p >> 16), uint8_t(p >> 8), uint8_t(p)}; fwrite(b, 1, 3, q); } fclose(q); }
 		}

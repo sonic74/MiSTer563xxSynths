@@ -1,5 +1,5 @@
 // Screen of the Microwave core, 640x480 at about 60 Hz (progressive or interlaced, see vid_timing.sv): the 2 x 40 character LCD of the front panel (5x8 dots, HD44780 font),
-// MIDI LED, level meter and big dial right of it, below the keys of the dials, the pages, switches and envelope dials with their LEDs (label_view), then oscilloscope, spectrum and the
+// MIDI LED, level meter and big dial right of it, below the keys of the dials, the pages and switches with their LEDs (label_view), then oscilloscope, spectrum and the
 // wavetables being played, in the lowest line the program keys or a message (saving). Background red: wrong firmware file, dark yellow: no firmware.
 module mw_video (
 	input  logic        clk,                      // 72 MHz
@@ -81,14 +81,11 @@ module mw_video (
 	// note: fq is looked up with the character of the previous clock (two pixel delay, the grid is shifted by two pixels)
 	wire dot = in2 && vis2 && cx2 < 4'd10 && fq[4 - cx2[3:1]];
 
-	// keys, LEDs and names of the front panel in three groups, with a gap in the frame for the title
+	// keys, LEDs and names of the front panel in two groups, with a gap in the frame for the title
 	logic lab_on; logic [23:0] lab_rgb;
 	label_view #(.MW(1'b1)) labels (.clk, .h, .v, .shift, .off(panel_off), .hide(ms != 4'd0), .leds, .on(lab_on), .rgb(lab_rgb));
-	wire bx1 = h >= 10'd31 && h <= 10'd608, bx2 = h >= 10'd31 && h <= 10'd204, bx3 = h >= 10'd212 && h <= 10'd608;
-	wire by1 = v >= 10'd101 && v <= 10'd139, by2 = v >= 10'd150 && v <= 10'd188;
-	wire box = (v == 10'd101 && bx1 && !(h >= 10'd36 && h < 10'd84)) || (v == 10'd139 && bx1) || (by1 && (h == 10'd31 || h == 10'd608))
-	        || (v == 10'd150 && ((bx2 && !(h >= 10'd36 && h < 10'd108)) || (bx3 && !(h >= 10'd220 && h < 10'd340)))) || (v == 10'd188 && (bx2 || bx3))
-	        || (by2 && (h == 10'd31 || h == 10'd204 || h == 10'd212 || h == 10'd608));
+	wire box = ((v == 10'd101 || v == 10'd139) && h >= 10'd31 && h <= 10'd608 && !(h > 10'd424 && h < 10'd432) && !(v == 10'd101 && ((h >= 10'd36 && h < 10'd84) || (h >= 10'd444 && h < 10'd516))))
+	        || (v >= 10'd101 && v <= 10'd139 && (h == 10'd31 || h == 10'd424 || h == 10'd432 || h == 10'd608));
 
 	// level meter right of the LCD: peaks, falling once per frame, 72 pixels
 	logic [15:0] pl, pr;

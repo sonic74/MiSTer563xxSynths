@@ -182,7 +182,6 @@ The buttons and dials of the original on the computer keyboard. The screen shows
 | F4 | multi (in multi mode) | Undo |
 | F5 or U | Utility: global settings | menu: dumps, Randomize, Init Sound |
 | O | Osc 2 Sync on / off | |
-| F | Filter Amplifier: which envelopes the envelope dials edit (filter/amplifier, wave 1-4, wave 5-8, free) | |
 | G | Glide Active on / off | |
 
 | Dial | below the display 1 | 2 | 3 | 4 | big dial |
@@ -193,7 +192,7 @@ The buttons and dials of the original on the computer keyboard. The screen shows
 - Press a button again for its next page. The four dials change the values above them; held keys repeat.
 - **Randomizer:** Shift + U, turn the big dial to *Randomize* (nine steps up, key 5), then Shift + U again. The result is a changed sound that is not stored yet; run it again for another one, or keep it with *Save sound* (key S), which **replaces** the sound of this program, or store it in another place. In this menu the arrow keys turn the big dial, too.
 - **Storing in another place:** Shift + F1, choose the place with dial 4 (keys 4 and R), then Shift + F1 again. This replaces the sound that was there. The big dial and the arrow keys choose between this sound and *All Edits*.
-- The envelope dials themselves have no keys, so F only changes the LED here. All envelopes can be edited on the pages of F3.
+- All envelopes can be edited on the pages of F3; for the wave envelope, the big dial goes on to times and levels 3 to 8. By MIDI, the filter, amplifier and free envelopes have controllers, the wave envelope is reachable by SysEx only (parameters 125 to 140).
 - *Mode* on the play page switches between sound and multi like the original; the core does not notice this, so better use *Mode* in the OSD.
 - The front panel is off while the demo song plays, its labels are dark then.
 
