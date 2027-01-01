@@ -108,6 +108,18 @@ int main(int n, char** v)
 	while(!xt->isBootCompleted()) xt->process(64);
 	auto sysex = [&](std::vector<uint8_t> x) { synthLib::SMidiEvent e(synthLib::MidiEventSource::Host); e.sysex.assign(x.begin(), x.end()); xt->sendMidiEvent(e); run(0.05); };
 	if(getenv("ONENOTE")) { run(4.2); midi(0x90, 60, 100); run(1.0); midi(0x80, 60, 0); run(0.5); fclose(au); fclose(g_host); printf("done\n"); fflush(stdout); _exit(0); }
+	if(getenv("PROGS"))	// several program changes in a row: the firmware puts each sound's wavetable into the next of 8 banks ($20000 + n * $4000)
+	{
+		run(2.1); sysex({0xf0, 0x3e, 0x0e, 0x00, 0x17, 0x00, 0xf7}); run(0.1);	// without the mode dump (rtl/mw/mw_prog.sv sends it too) only bank 0 is used
+		for(int p : {41, 5, 20, 12}) { midi(0xc0, p, 0); run(0.12); midi(0x90, 48, 110); midi(0x90, 67, 110); run(0.06); midi(0x80, 48, 0); midi(0x80, 67, 0); }
+		run(0.1); fclose(au); fclose(g_host); printf("done\n"); fflush(stdout); _exit(0);
+	}
+	if(getenv("FX"))	// the effects that use the external memory, one after the other, with notes
+	{
+		run(2.1); sysex({0xf0, 0x3e, 0x0e, 0x00, 0x17, 0x00, 0xf7}); run(0.1); midi(0xc0, 5, 0); run(0.1);
+		for(int f : {32, 33, 34, 6}) { midi(0x90, 48 + f % 7, 110); for(int q : {76, 81, 83}) sysex({0xf0, 0x3e, 0x0e, 0x00, 0x20, 0, 0, (uint8_t)q, uint8_t(q == 76 ? f : 90), 0xf7}); run(0.08); }
+		fclose(au); fclose(g_host); printf("done\n"); fflush(stdout); _exit(0);
+	}
 	// schedule: boot, a chord, controller sweeps, program changes, more notes
 	run(2.5);
 	if(getenv("MULTI"))

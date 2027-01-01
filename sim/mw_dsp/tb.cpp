@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <vector>
 #include <string>
+#include <deque>
 #include <algorithm>
 #include "Vmw_dsp.h"
 #include "verilated.h"
@@ -43,7 +44,16 @@ int main(int argc, char** argv)
 
 	Verilated::commandArgs(argc, argv);
 	auto& T = *new Vmw_dsp;
-	auto tick = [&] { T.clk = 1; T.eval(); T.clk = 0; T.eval(); };
+	// DDR3 with the effects memory: busy now and then, a burst starts 25 to 60 clocks after the request, sometimes much later
+	std::vector<uint32_t> ddr(0x18000); std::deque<std::pair<int, uint32_t>> rq; uint32_t rs = 1; uint64_t fxr = 0, fxw = 0;
+	auto rnd = [&] { rs = rs * 1664525u + 1013904223u; return rs >> 8; };
+	auto tick = [&] {
+		T.fx_busy = rnd() % 8 == 0; T.fx_valid = 0;
+		if(!rq.empty() && --rq.front().first <= 0) { const uint32_t a = rq.front().second; T.fx_valid = 1; T.fx_dout = (uint64_t(ddr[a + 1]) << 32) | ddr[a]; rq.pop_front(); }
+		T.eval();
+		if(!T.fx_busy && T.fx_we) { const uint32_t a = T.fx_addr * 2u; ++fxw; if(T.fx_be & 1) ddr[a] = T.fx_din & 0xffffff; else ddr[a + 1] = (T.fx_din >> 32) & 0xffffff; }
+		if(!T.fx_busy && T.fx_rd) { ++fxr; for(int i = 0; i < 4; ++i) rq.push_back({i ? 1 : 25 + int(rnd() % 35) + (rnd() % 200 == 0 ? 400 : 0), T.fx_addr * 2u + 2 * i}); }
+		T.clk = 1; T.eval(); T.clk = 0; T.eval(); };
 	T.rst = 1; T.reset_pc = boot[0x2000]; T.h_we = 0; T.host_rx_wr = 0; T.host_tx_rd = 0; T.dbg_hold = 0;
 	tick();
 	for(int a = 0; a < 3; ++a) for(uint32_t i = 0; i < (a ? 0x800u : 0x1000u); ++i)
@@ -167,6 +177,7 @@ int main(int argc, char** argv)
 	}
 	fclose(out);
 	printf("end: sample %llu, events %zu/%zu, %llu late, hold cycles %llu (longest %llu), frames %llu\n", (unsigned long long)k, ei, ev.size(), (unsigned long long)late, (unsigned long long)holdCyc, (unsigned long long)maxHold, (unsigned long long)frames);
+	printf("DDR3: %llu lines read, %llu words written\n", (unsigned long long)fxr, (unsigned long long)fxw);
 	size_t same = 0; while(same < rtlTx.size() && same < tx.size() && rtlTx[same] == (tx[same].v & 0xffffff)) ++same;
 	printf("words back: rtl %zu, emulator %zu (up to the end of the run), first %zu identical\n", rtlTx.size(), tx.size(), same);
 	if(same < rtlTx.size() && same < tx.size()) printf("  first difference at %zu: rtl %06x emulator %06x\n", same, rtlTx[same], tx[same].v);

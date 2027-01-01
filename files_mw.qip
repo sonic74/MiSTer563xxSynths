@@ -13,6 +13,8 @@ set_global_assignment -name SYSTEMVERILOG_FILE rtl/cpu32/cpu32.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/mw/mw_uc_periph.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/mw/mw_pic.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/mw/mw_hdi.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/mw/mw_fx_mem.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/mw/mw_ddr_mux.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/mw/mw_core.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/mw/mw_rom.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/mw/mw_flash.sv

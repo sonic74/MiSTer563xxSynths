@@ -201,7 +201,7 @@ and builds the ROM image (virus_host.sv) when both halves are there (0.05 s). Te
 No voice expansion (3 DSPs, does not fit). Firmware files (not in Git) for the tests: fw/mw2, *lower* chip first.
 Reference: ref/gearmulator/source/waldi/xt/xtLib (xtUc.cpp address map and pins, xtDSP.cpp boot and host port, xtLcd.cpp, xtHardware.cpp timing), built in
 ref/gearmulator/temp/xt with the interpreter. tools/xtload shows how to run it.
-DSP memory: P 4K, X 2K, Y 2K internal; external Y: wavetables $20000 (8 bit), effects $80000 (24 bit, 32K words). dsp_mem.sv is made for the Virus and needs parameters.
+DSP memory: P 4K, X 2K, Y 2K internal; external Y: wavetables $20000-$3ffff (8 bit, 8 banks of $4000), effects $80000-$97fff (24 bit, 96K words, in DDR3 since 2027-01-01). dsp_mem.sv is made for the Virus and needs parameters.
 
 Shared code: move things out of the Virus files when the Microwave really needs them, not earlier. Reusable as they are: rtl/dsp, uart_rx, ddr_rom, interp8,
 spectrum, waveform, knob, prog_buttons. Virus only: virus_host, virus_core, param_display, preset_loader, sound_bank (block access is general), the LCD in status_video.
@@ -254,7 +254,7 @@ program changes, SysEx requests and multi mode (44 M instructions) and writes ou
 dsp56303_periph with `MW`) replays the host port traffic of gearmulator and compares the four ESSI words of every frame (tools/cmp4.py) and the words sent back.
 - New in the RTL: DMA (the three-dimensional request-triggered word mode the firmware uses: ch0/1 X ring -> TX0/TX1, ch2 RX -> Y ring), host commands as in-band
   FIFO entries (bit 25, taken before the words behind them, as the 68331 waits for them), ESSI TX1 and the "transmit enabled -> one slot at once" of gearmulator,
-  INSERT (was missing in the core), the Microwave memory map: shared X/Y from $20000, 128K words of RAM at $20000-$27fff and $80000-$97fff.
+  INSERT (was missing in the core), the Microwave memory map: shared X/Y from $20000, 128K words of RAM at $20000-$27fff and $80000-$97fff (wrong: waves go up to $3ffff, see "Eight wavetable banks").
 - The DSP tests its RAM at boot (4 windows: $20000-$5ffff, $80000-$9ffff, $400000-$400fff, pseudo random pattern $789123 + n * $10305, result x:$12 sent to the
   68331 by host command $86). Afterwards it uses only the RAM above, but reads test pattern words in multi mode. mw_dsp_mem answers the rest of the windows with
   the pattern, so the test passes and the emulator's values come back. Everything else reads 0 as in gearmulator.
@@ -423,3 +423,16 @@ Size: Microwave 35,850 -> about 33,200 ALMs (86 -> 79 %), 522 M10K; Virus 25,500
    was the failing path of round 2. The path is gone. What is left are paths inside the framework: a counter of the scaler (`ascal.o_vcpt_pre3`, the failure
    of seed 3) and the sync delay of the OSD, which is now in a block RAM instead (-> `csync.h_cnt`, 0.2 ns).
 The core clock is not the limit any more. The HDMI clock still is: differences of 0.2 - 0.4 ns between seeds are larger than its margin.
+
+### Eight wavetable banks, effects memory in DDR3 (2027-01-01; fixes a bug of v1.0)
+**Bug in v1.0:** the core had memory only for wavetable banks 0 and 1 ($20000-$27fff). After a mode dump (`F0 3E 0E 00 17 00 F7`, mw_prog.sv sends it 4 s after the
+start) the firmware loads the table of every new sound into the next of 8 banks ($20000 + n * $4000); multis use them as well. Writes to banks 2-7 were ignored and
+reads gave the test pattern, a ramp. Not noticed because without the mode dump (and so in all earlier replays) only bank 0 is used. Replay `PROGS=1 xtdsp` (mode dump,
+4 program changes): v1.0 differs from 2.62 s on, the first note with bank 2.
+- Waves: 128K x 9 bits of block RAM (mw_dsp_mem.sv). Effects: DDR3 at $30100000, two words per 64 bits, through mw_fx_mem.sv: 16 lines of 8 words, fully associative,
+  neighbour line fetched ahead in the direction of travel, writes through a FIFO of 32. A hit costs one clock more than block RAM. mw_ddr_mux.sv shares the port with mw_rom.
+- Why this way round (tools/xtload/xtfx.cpp): effects 2 to 6 reads and up to 6 writes per sample, nearly all next to an address of the sample before; waves at least 161
+  reads per sample. A direct mapped cache would miss all the time (delay lines on the same index). 8 lines are too few for effects 32-34, with 16 nearly nothing waits
+  except effect 34 in single mode (0.3 per sample).
+- Tests: `sim/run_mw_fx.sh` (against a plain memory, 12 seeds), `sim/run_mw_dsp.sh` has a DDR3 model with random delays. Bit-identical: the standard run (162435 frames),
+  `PROGS=1` (122371), `FX=1` (effects 32, 33, 34, 6 with notes, 130307). Recordings: `PROGS=1 xtdsp lower upper prefix`, then `sim/run_mw_dsp.sh 3.2 prefix`.

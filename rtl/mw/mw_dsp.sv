@@ -27,6 +27,15 @@ module mw_dsp #(
 	output logic [95:0] audio4,
 	output logic        audio_strobe,
 
+	// DDR3 for the effects memory (mw_fx_mem)
+	input  logic        fx_busy,
+	output logic        fx_rd, fx_we,
+	output logic [16:1] fx_addr,
+	output logic [63:0] fx_din,
+	output logic [7:0]  fx_be,
+	input  logic [63:0] fx_dout,
+	input  logic        fx_valid,
+
 	// debug / test bench
 	input  logic        dbg_hold,
 	output logic        dbg_retire,

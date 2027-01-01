@@ -46,6 +46,15 @@ module mw_core #(
 	output logic [95:0] audio4,
 	output logic        audio_strobe,
 
+	// DDR3 for the effects memory (mw_fx_mem)
+	input  logic        fx_busy,
+	output logic        fx_rd, fx_we,
+	output logic [16:1] fx_addr,
+	output logic [63:0] fx_din,
+	output logic [7:0]  fx_be,
+	input  logic [63:0] fx_dout,
+	input  logic        fx_valid,
+
 	// debug
 	output logic        dbg_insn,
 	output logic [31:0] dbg_pc,
@@ -193,6 +202,7 @@ module mw_core #(
 		.h_we(dsp_h_we), .h_space(2'd0), .h_addr(dsp_h_addr), .h_wdata(dsp_h_wdata),
 		.host_rx_wr, .host_rx_data, .host_rx_full, .host_rx_count(), .host_tx_rd, .host_tx_data, .host_tx_empty, .host_flags_out,
 		.audio4, .audio_strobe,
+		.fx_busy, .fx_rd, .fx_we, .fx_addr, .fx_din, .fx_be, .fx_dout, .fx_valid,
 		.dbg_hold(1'b0), .dbg_retire(), .dbg_retire_pc(), .dbg_retire_int(), .dbg_retire_ir(), .dbg_unimpl(dbg_dsp_unimpl),
 		.dbg_x1_tag(), .dbg_x1_pc(), .dbg_in_long(), .dbg_dsr0_ovr(1'b0), .dbg_dsr0_val(24'd0)
 	);

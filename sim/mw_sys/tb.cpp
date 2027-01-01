@@ -83,11 +83,11 @@ int main(int argc, char** argv)
 		  for(int i = 0; i < 9; ++i) if(T.ev >> i & 1) printf("%.3f s EVENT %s (%d blocks written so far)\n", cyc / 72e6, en[i], sdWrites); }
 		// DDR3: a read of 8 bytes answers after DDRLAT clocks (one at a time)
 		static const int ddrLat = getenv("DDRLAT") ? atoi(getenv("DDRLAT")) : 16;
-		static int ddrCnt = -1; static uint32_t ddrA = 0;
+		static int ddrCnt = -1, ddrN = 0; static uint32_t ddrA = 0; static std::vector<uint8_t> fxm(0x80000, 0);   // firmware at 0, effects memory at $100000
 		T.DDRAM_DOUT_READY = 0;
 		if(ddrCnt > 0 && --ddrCnt == 0) {
-			uint64_t d = 0; for(int i = 0; i < 8; ++i) d |= uint64_t(rom[(ddrA * 8 + i) & 0x3ffff]) << (8 * i);
-			T.DDRAM_DOUT = d; T.DDRAM_DOUT_READY = 1; ddrCnt = -1;
+			uint64_t d = 0; for(int i = 0; i < 8; ++i) d |= uint64_t((ddrA >> 17) & 1 ? fxm[(ddrA * 8 + i) & 0x7ffff] : rom[(ddrA * 8 + i) & 0x3ffff]) << (8 * i);
+			T.DDRAM_DOUT = d; T.DDRAM_DOUT_READY = 1; ++ddrA; ddrCnt = --ddrN ? 1 : -1;
 		}
 		T.eval();
 		// where the CPU's clocks go
@@ -142,8 +142,8 @@ int main(int argc, char** argv)
 		if(T.fw_valid && getenv("FWLOG")) printf("%.3f s to firmware %02x\n", cyc / 72e6, T.fw_data);
 		if(T.mo_valid && getenv("FWLOG")) printf("%.3f s MIDI out %02x\n", cyc / 72e6, T.mo_data);
 		tick();
-		if(T.DDRAM_RD && ddrCnt < 0) { ddrA = T.DDRAM_ADDR & 0x7fff; ddrCnt = ddrLat; ++romMiss; }
-		if(T.DDRAM_WE) { const uint32_t w = (T.DDRAM_ADDR & 0x7fff) * 8; for(int i = 0; i < 8; ++i) if(T.DDRAM_BE >> i & 1) rom[w + i] = T.DDRAM_DIN >> (8 * i); }
+		if(T.DDRAM_RD && ddrCnt < 0) { ddrA = T.DDRAM_ADDR & 0x3ffff; ddrN = T.DDRAM_BURSTCNT; ddrCnt = ddrLat; romMiss += !(ddrA >> 17); }
+		if(T.DDRAM_WE) { const bool fx = (T.DDRAM_ADDR >> 17) & 1; const uint32_t w = (T.DDRAM_ADDR & (fx ? 0xffff : 0x7fff)) * 8; for(int i = 0; i < 8; ++i) if(T.DDRAM_BE >> i & 1) (fx ? fxm : rom)[w + i] = T.DDRAM_DIN >> (8 * i); }
 		if(T.audio_strobe)
 		{
 			++frames;

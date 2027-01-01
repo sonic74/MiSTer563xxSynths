@@ -106,7 +106,18 @@ mw_rom mw_rom (
 	.req(rom_req), .addr(rom_addr), .ack(rom_ack), .data(rom_data),
 	.prog(rom_prog), .two(rom_two), .faddr(rom_faddr), .hit(rom_hit), .hit2(rom_hit2), .fdata(rom_fdata), .take(rom_take), .take2(rom_take2),
 	.m_req, .m_we, .m_addr, .m_be, .m_wd, .m_rd, .m_ack,
-	.DDRAM_BUSY, .DDRAM_BURSTCNT, .DDRAM_ADDR, .DDRAM_DOUT, .DDRAM_DOUT_READY, .DDRAM_RD, .DDRAM_DIN, .DDRAM_BE, .DDRAM_WE
+	.DDRAM_BUSY(ra_busy), .DDRAM_BURSTCNT(), .DDRAM_ADDR(ra_addr), .DDRAM_DOUT, .DDRAM_DOUT_READY(ra_valid), .DDRAM_RD(ra_rd), .DDRAM_DIN(ra_din), .DDRAM_BE(ra_be), .DDRAM_WE(ra_we)
+);
+// DDR3: firmware at $30000000, effects memory of the DSP at $30100000
+wire        ra_rd, ra_we, ra_busy, ra_valid, fx_rd, fx_we, fx_busy, fx_valid;
+wire [28:0] ra_addr;
+wire [63:0] ra_din, fx_din;
+wire  [7:0] ra_be, fx_be;
+wire [16:1] fx_addr;
+mw_ddr_mux mw_ddr_mux (
+	.clk(clk_sys), .a_rd(ra_rd), .a_we(ra_we), .a_addr(ra_addr), .a_din(ra_din), .a_be(ra_be), .a_busy(ra_busy), .a_valid(ra_valid),
+	.b_rd(fx_rd), .b_we(fx_we), .b_addr({4'b0011, 7'd0, 2'b10, fx_addr}), .b_din(fx_din), .b_be(fx_be), .b_busy(fx_busy), .b_valid(fx_valid),
+	.DDRAM_BUSY, .DDRAM_BURSTCNT, .DDRAM_ADDR, .DDRAM_DOUT_READY, .DDRAM_RD, .DDRAM_DIN, .DDRAM_BE, .DDRAM_WE
 );
 
 // flash with the sounds, and its copy on the SD card
@@ -219,6 +230,7 @@ mw_core #(.CLK_HZ(72_000_000)) mw_core (
 	.midi_rx_valid(rx_valid), .midi_rx_data(rx_data), .midi_tx_valid(tx_valid), .midi_tx_data(tx_data),
 	.buttons({3'd0, demo_btn} | pn_btn), .enc(enc), .enc_taken(enc_taken), .lcd_title, .lcd_demo, .lcd_ra, .lcd_rd, .leds, .lcd_changed(),
 	.audio4, .audio_strobe,
+	.fx_busy, .fx_rd, .fx_we, .fx_addr, .fx_din, .fx_be, .fx_dout(DDRAM_DOUT), .fx_valid,
 	.dbg_insn(), .dbg_pc(), .dbg_bad(), .dbg_dsp_unimpl()
 );
 
