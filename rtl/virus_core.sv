@@ -64,7 +64,9 @@ module virus_core #(parameter int CLK_HZ = 72_000_000) (
 	output logic [6:0]  cc_num, cc_val,
 	output logic        running, rom_bad, midi_activity,
 	output logic [23:0] audio_l, audio_r,
-	output logic        audio_strobe
+	output logic        audio_strobe,
+	output logic        t_sx, t_sy, t_rd,                      // stores and loads of the DSP for filter_view
+	output logic [23:0] t_xa, t_xd, t_ya, t_yd, t_xq, t_ra
 );
 	logic [7:0]  md; logic mv;
 	logic [7:0]  ud [2]; logic [1:0] uv;
@@ -84,7 +86,7 @@ module virus_core #(parameter int CLK_HZ = 72_000_000) (
 	dsp56303 #(.CLK_HZ(CLK_HZ)) dsp (
 		.clk, .rst(dsp_rst), .reset_pc(pc0), .h_we, .h_space(2'd0), .h_addr, .h_wdata,
 		.host_rx_wr(rx_wr), .host_rx_data(rx_data), .host_rx_full(rx_full), .host_rx_count(), .host_tx_rd(tx_rd), .host_tx_data(tx_data),
-		.host_tx_empty(tx_empty), .host_flags_out(), .audio_l, .audio_r, .audio_strobe,
+		.host_tx_empty(tx_empty), .host_flags_out(), .audio_l, .audio_r, .audio_strobe, .t_sx, .t_sy, .t_rd, .t_xa, .t_xd, .t_ya, .t_yd, .t_xq, .t_ra,
 		.dbg_retire(), .dbg_retire_pc(), .dbg_unimpl(), .dbg_ce()
 	);
 endmodule

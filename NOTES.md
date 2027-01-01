@@ -463,14 +463,29 @@ Mesh of waves 0-60 of a bank with hidden lines removed, waves of the sounding vo
 - Improved version: `tb <recording> choice 1 1` (sim/mw_table) plays the choice of the banks alone, a whole song in seconds. 107 pictures equal to the painted ones. The brightness steps in
   mw_dsp_mem were not compared with the emulator again (same place as the sounding flag). Builds, HDMI / core: seed 1 **hold -0.049**, 3 0.144/0.876, 4 0.231/0.651, 5 0.073/0.854; 475 M10K (86 %).
 
-### Filters of the Virus as a curve over the spectrum: where the values are (2027-01-01, emulator only, nothing built yet)
+### Filters of the Virus as a curve over the spectrum: where the values are (2027-01-01)
 Chosen layout: waveform and spectrum stay at full width, the response of the filters of one voice on top of the dimmed spectrum (cyan = filter 1, orange = filter 2, dotted lines = cutoffs).
 Tool: `tools/vatrace/vasnap.cpp` (events in, memory copies, every filter calculation with its voice, who reads/writes an address; build: target vasnap in ref/gearmulator/temp/interp).
 - The program calculates complete second order filters, per voice and for both filters (subroutine $27c79, one pass after the other into the same buffer): X $620-$624 = b2, b1, b0 (1:2:1 etc.), a1, a2;
   H = 2 (b0 + b1/z + b2/z^2) / (1 - 2 (a1/z + a2/z^2)) at 46875 Hz. $622 is written last. First pass after the write of $2ddcc = filter 1, second = filter 2. $2ddcc = address of the voice's state
   ($2f919 + $35 * n). Resonance gain and balance are already in b.
 - y $2ddc6 / $2ddc7 = cutoff after all modulation, $2ddc8 / $2ddc9 resonance, $2ddcb = mix m of filter 1: serial (m = 0) F1 * F2; Ser 6 F1^2 * F2 (filter 1 is used twice); parallel 2 m F1 + F2;
-  split: each filter has its own source, two curves. Balance below the middle/above it in the serial routings was not measured.
+  split (0.707 F1 and F2): each filter has its own oscillator, two curves.
+  Balance in the serial routings: m > 0 F1 * F2 + 0.707 m F1, m < 0 F2 * (|m| + (1 - |m|) F1). Ser 6: F1^2 * g, g = y $2ddca at the moment $2ddcc is written (gain 1 is used for the first stage).
+- Routing: pointers to the filter routines, X $58c / $58e for the single sound, $25a64 / $25a66 + $188 * part: 27d3c = filter 1 twice (else 27d09, 27d08 in parallel, 2b607 in split);
+  27d68 serial, 27da4 parallel, 2b623 split. Look at the address, not only at the value: a chance match in the audio data stuck because 27d08 was not known.
+- New note of a voice: X $2f90b + $35 * n is written exactly once. Cutoff to column of the spectrum: value * 0.0798 - 36 (30 Hz - 20 kHz on 576 columns).
+- 90 random settings (type, routing, balance, cutoff, resonance) against the emulator's audio: median 0.07 dB, 90 % below 0.13 dB.
 - Measured against the emulator's audio (saw at 32.7 Hz, 359 harmonics, filter / open filter): LP 0.8, HP 0.02, BP 0.06, BS 0.16 dB deviation; serial LP+HP 0.45, Ser 6 LP+HP 0.27, parallel LP+HP 0.08,
   LP+LP 0.3, with balance 0.4-0.55 dB. Two low-passes in series only comparable down to about -50 dB (the harmonics are below the noise floor there). Without saturation.
 - Envelope, both LFO amounts (CC 88, 89) and knob are in the values, separately for each voice (three notes 0.2 s apart: three sweeps).
+
+### Filter curve of the Virus (2027-01-01, not tried on hardware yet)
+rtl/filter_view.sv listens to the stores and loads of the DSP (registered copies out of dsp_mem) and draws over the dimmed spectrum; drawing and choice only, the sound is not touched.
+- Floating point unit (18 bit mantissa, one multiplier) with a program of 130 instructions made by tools/gen/gen_filter.py: sine and cosine by series, N/D of both filters as complex numbers,
+  the combination by routing, logarithms. Up to 321 k of 1.2 M clocks per picture, one picture buffer of 576 x 10 bits per curve, finished before the beam comes to the spectrum.
+- Which voice: single mode the newest note; multi mode and demo song one voice to its end or for 4 s, then the newest (always the newest: 10 changes per second in the demo song, this rule 2-3). Last curve darker when nothing sounds.
+- Tests: `sim/run_filter.sh file.cf ...` (circuit against double precision, 92 settings within 0.8 lines of 0.75 dB; columns on the steep walls of notches are left out),
+  `sim/run_filter_core.sh` + sim/filter/core_tb.cpp (whole core: 8 settings, all 18 values bit-identical; demo song to 5.9 s: 52565 calculations, all of them also in the emulator; its first 6 s only have serial routing).
+  run_cosim, run_core, run_files, run_video OK.
+- Builds (HDMI / core ns): seed 1 0.260/0.429, 2 0.557/0.774, 3 0.315/0.625, 4 0.556/0.698; 25,650 ALMs (61 %), 525 M10K (95 %), 46 DSP blocks.

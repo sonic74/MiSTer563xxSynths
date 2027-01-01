@@ -18,7 +18,10 @@ module status_video (
 	input  logic        cc_valid,
 	input  logic [6:0]  cc_num, cc_val,
 	input  logic        strobe,
-	input  logic [15:0] l, r_in
+	input  logic [15:0] l, r_in,
+	input  logic        multi,                // filter curve: one voice to its end instead of always the newest
+	input  logic        t_sx, t_sy, t_rd,     // stores and loads of the DSP
+	input  logic [23:0] t_xa, t_xd, t_ya, t_yd, t_xq, t_ra
 );
 	logic [9:0] h, v; logic hs_c, vs_c, de_c, frame_end;
 	vid_timing timing (.clk, .il, .ce_pix, .h, .v, .hs(hs_c), .vs(vs_c), .de(de_c), .f1, .frame_end);
@@ -92,11 +95,15 @@ module status_video (
 	// waveform and spectrum, lines 118..448
 	logic scope_on; logic [23:0] scope_rgb;
 	scope_view scope (.clk, .ce_pix, .h, .v, .frame_end, .strobe, .l(l), .r(r_in), .on(scope_on), .rgb(scope_rgb));
+	logic fil_on, fil_shown; logic [23:0] fil_rgb;
+	filter_view filters (.clk, .ce_pix, .multi, .t_sx, .t_sy, .t_rd, .t_xa, .t_xd, .t_ya, .t_yd, .t_xq, .t_ra, .h, .v, .frame_end, .shown(fil_shown), .on(fil_on), .rgb(fil_rgb));
+	wire dim = fil_shown && v >= 10'd288 && v < 10'd448 && h >= 10'd32 && h < 10'd608;
 
 	always_ff @(posedge clk) if (ce_pix) begin
 		de <= de_c; hs <= hs_c; vs <= vs_c;
 		{r, g, b} <= rom_bad ? 24'h600000 : !rom_loaded ? 24'h303000 : 24'h080818;
-		if (scope_on) {r, g, b} <= scope_rgb;
+		if (scope_on) {r, g, b} <= dim ? {1'b0, scope_rgb[23:17], 1'b0, scope_rgb[15:9], 1'b0, scope_rgb[7:1]} + 24'h04040c : scope_rgb;
+		if (fil_on) {r, g, b} <= fil_rgb;
 		if (bezel) {r, g, b} <= 24'h101010;
 		if (in_lcd) {r, g, b} <= (dot && on) ? 24'h18280c : dot ? 24'h93c027 : 24'h9ac82c;
 		if (tag) {r, g, b} <= 24'h8090c0;

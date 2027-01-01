@@ -28,6 +28,7 @@ set_global_assignment -name SYSTEMVERILOG_FILE rtl/multi_view.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/sound_bank.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/knob.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/sound_send.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/filter_view.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/status_video.sv
 set_global_assignment -name SYSTEMVERILOG_FILE VirusA.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/vid_timing.sv

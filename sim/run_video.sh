@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."; R=$PWD; V=tools/verilator/include
 mkdir -p out
 one() {
 	c=$1; O=sim/video/obj/$c; LOG=$O.log
-	if [ $c = mw ]; then SRC="$R/rtl/mw/mw_table_view.sv $R/rtl/mw/mw_video.sv"; else SRC="$R/rtl/param_display.sv $R/rtl/status_video.sv"; fi
+	if [ $c = mw ]; then SRC="$R/rtl/mw/mw_table_view.sv $R/rtl/mw/mw_video.sv"; else SRC="$R/rtl/param_display.sv $R/rtl/filter_view.sv $R/rtl/status_video.sv"; fi
 	rm -rf $O; mkdir -p $O
 	docker run --rm -v $R:$R:ro -w /tmp m563xx-sim sh -c "verilator --cc -O3 --x-initial 0 -Wno-fatal -Wno-WIDTH -Wno-CASEINCOMPLETE -I$R/rtl -I$R/rtl/mw $R/rtl/dsp/ram.sv $(ls $R/rtl/{vid_timing,waveform,spectrum,scope_view}.sv 2>/dev/null | tr '\n' ' ') $SRC $R/sim/video/top_$c.sv --top-module top -Mdir /tmp/obj >&2 && tar -C /tmp/obj -cf - ." 2>$LOG | tar -C $O -xf - || { grep -A3 "%Error" $LOG; return 1; }
 	grep -A3 "%Error" $LOG && return 1

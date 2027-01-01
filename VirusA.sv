@@ -176,14 +176,16 @@ always @(posedge clk_sys) begin
 	demo_req <= (status[14] & ~trg14) | (kd & ~kd_q);
 	if (core_rst) begin kd <= 1'b0; demo_req <= 1'b0; end
 end
+wire        demo_on, t_sx, t_sy, t_rd;                // stores and loads of the DSP, for the filter curve
+wire [23:0] t_xa, t_xd, t_ya, t_yd, t_xq, t_ra;
 virus_core #(.CLK_HZ(72000000)) virus_core (
 	.clk(clk_sys), .rst(core_rst),
 	.rom_req, .rom_addr, .rom_ack, .rom_data, .sx_req, .sx_addr, .sx_data, .sx_ack,
 	.midi_rx(UART_RXD), .midi_rx2(up_rx), .midi_channel(status[7:3]),
 	.step_valid, .step, .bank_next, .user_count, .user_loaded,
-	.eb_wr, .eb_addr, .eb_data, .eb_raddr, .eb_q, .midi_out(status[11]), .send_req(status[12] & ~trg[12]), .midi_tx(UART_TXD), .knob_mode, .save_req, .demo_req, .demo(), .multi_mode(status[15]), .multi, .multi_no, .mb_wr, .mb_addr, .mb_data, .mb_raddr, .mb_q, .msave, .msave_new, .msave_slot, .mbank_busy, .msave_copied, .msave_done, .msave_done_new, .msave_result, .msaved_slot, .msave_digits, .mmy_count, .medited, .edit_part, .edit_val, .ed_on, .ed_no, .ed_name, .ed_cur, .save, .save_new, .save_slot, .bank_busy, .save_copied, .save_done, .save_done_new, .save_result, .saved_slot, .save_digits, .my_count, 
+	.eb_wr, .eb_addr, .eb_data, .eb_raddr, .eb_q, .midi_out(status[11]), .send_req(status[12] & ~trg[12]), .midi_tx(UART_TXD), .knob_mode, .save_req, .demo_req, .demo(demo_on), .multi_mode(status[15]), .multi, .multi_no, .mb_wr, .mb_addr, .mb_data, .mb_raddr, .mb_q, .msave, .msave_new, .msave_slot, .mbank_busy, .msave_copied, .msave_done, .msave_done_new, .msave_result, .msaved_slot, .msave_digits, .mmy_count, .medited, .edit_part, .edit_val, .ed_on, .ed_no, .ed_name, .ed_cur, .save, .save_new, .save_slot, .bank_busy, .save_copied, .save_done, .save_done_new, .save_result, .saved_slot, .save_digits, .my_count, 
 	.program_no, .edited, .program_name, .program_ver,
-	.cc_valid, .cc_num, .cc_val, .running, .rom_bad, .midi_activity(midi_act), .audio_l(al), .audio_r(ar), .audio_strobe(strobe)
+	.cc_valid, .cc_num, .cc_val, .running, .rom_bad, .midi_activity(midi_act), .audio_l(al), .audio_r(ar), .audio_strobe(strobe), .t_sx, .t_sy, .t_rd, .t_xa, .t_xd, .t_ya, .t_yd, .t_xq, .t_ra
 );
 
 reg [15:0] out_l, out_r;
@@ -224,7 +226,8 @@ wire  [15:0] model = (program_ver < 6 || program_no >= 1280) ? "  " : (program_v
 status_video status_video (
 	.clk(clk_sys), .il(status[13]), .ce_pix(CE_PIXEL), .hs(VGA_HS), .vs(VGA_VS), .de(VGA_DE), .f1(VGA_F1), .r(VGA_R), .g(VGA_G), .b(VGA_B),
 	.program_no(multi ? {multi_no[7] ? 4'd10 : 4'd12, multi_no[6:0]} : program_no), .program_name, .edited(multi ? medited : edited), .model(ed_on ? ed_tag : multi ? "  " : model), .ed_on, .ed_txt, .midi_channel(multi ? 5'd0 : status[7:3]),   // bank letter M
-	 .msg_on(msg != 0), .msg(msg_text), .running(running && !core_rst), .rom_bad(rom_loaded ? rom_bad : mid_bad), .rom_need2(mid_need2), .rom_loaded, .midi(midi_act), .cc_valid, .cc_num, .cc_val, .strobe, .l(out_l), .r_in(out_r)
+	 .msg_on(msg != 0), .msg(msg_text), .running(running && !core_rst), .rom_bad(rom_loaded ? rom_bad : mid_bad), .rom_need2(mid_need2), .rom_loaded, .midi(midi_act), .cc_valid, .cc_num, .cc_val, .strobe, .l(out_l), .r_in(out_r),
+	.multi(multi | demo_on), .t_sx, .t_sy, .t_rd, .t_xa, .t_xd, .t_ya, .t_yd, .t_xq, .t_ra
 );
 midi_led midi_led (.clk(clk_sys), .valid(midi_act), .data(8'd0), .base(ioctl_download), .led(LED_USER));
 endmodule

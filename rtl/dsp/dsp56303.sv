@@ -28,6 +28,10 @@ module dsp56303 #(
 	output logic [23:0] audio_r,
 	output logic        audio_strobe,
 
+	// listening, see dsp_mem
+	output logic        t_sx, t_sy, t_rd,
+	output logic [23:0] t_xa, t_xd, t_ya, t_yd, t_xq, t_ra,
+
 	// debug
 	output logic        dbg_retire,
 	output logic [23:0] dbg_retire_pc,

@@ -15,5 +15,6 @@ module cosim_top (
 	logic s_xext, s_yext, s_pext;
 	logic dbg_in_long;
 	dsp56k_core core (.*);
+	logic t_sx, t_sy, t_rd; logic [23:0] t_xa, t_xd, t_ya, t_yd, t_xq, t_ra;
 	dsp_mem mem (.*);
 endmodule

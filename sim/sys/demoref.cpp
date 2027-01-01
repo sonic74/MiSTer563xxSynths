@@ -12,12 +12,16 @@
 #include "synthLib/wavWriter.h"
 #include "dsp56kEmu/dsp.h"
 #include "dsp56kEmu/hdi08.h"
+#include "../../tools/vatrace/filter_log.h"
 using namespace virusLib;
+// CF=file: filters and notes of the voices, see filter_log.h
+static FilterLog g_f; static dsp56k::DSP* g_dsp = nullptr;
 int main(int n, char** v)
 {
 	const auto rom = ROMLoader::findROM(v[1], DeviceModel::A); DspSingle dsp(0x40000, false, nullptr, true); auto& a = dsp.getAudio(); auto& h = dsp.getHDI08();
 	std::vector<uint8_t> s(65536); FILE* f = fopen(v[2], "rb"); s.resize(fread(s.data(), 1, s.size(), f)); fclose(f);
 	const uint64_t len = uint64_t(atof(v[4]) * 46875); const int mode = n > 5 ? atoi(v[5]) : -1; const uint64_t stop = n > 6 ? uint64_t(atof(v[6]) * 46875) : ~0ull, start = getenv("START") ? atoll(getenv("START")) : 60000;   // START: song at this frame, no note before it
+	if(getenv("CF")) { g_f.f = fopen(getenv("CF"), "wb"); g_dsp = &dsp.getDSP(); dsp56k::g_traceHooks.onMem = [](dsp56k::EMemArea ar, dsp56k::TWord ad, bool w, dsp56k::TWord x) { g_f.mem(g_dsp, ar, ad, w, x); }; }
 	std::atomic<bool> done{false}; uint64_t fr = 0; std::vector<uint32_t> q; size_t qi = 0, pos = 0; double due = start + 9 * 4630e-6 * 46875; bool end = false, stopped = false; uint64_t endAt = 0; std::vector<float> wav; size_t maxq = 0;
 	FILE* dw = getenv("DUMPW") ? fopen(getenv("DUMPW"), "w") : nullptr;
 	ROMFile::TPreset p{}; rom.getSingle(0, 0, p); while(a.getAudioInputs().size() < 1024) a.getAudioInputs().push_back({});
@@ -25,7 +29,7 @@ int main(int n, char** v)
 	auto ctl = [&](uint32_t c) { q.push_back(0xf4f472); q.push_back(c); };
 	auto midi = [&](std::initializer_list<int> m) { for(uint32_t b : m) q.push_back(0x1000000 | b << 16); };
 	a.setCallback([&](dsp56k::Audio* au) {
-		if(done) return; const auto o = au->getAudioOutputs().pop_front(); au->getAudioInputs().push_back({}); ++fr;
+		if(done) return; const auto o = au->getAudioOutputs().pop_front(); au->getAudioInputs().push_back({}); ++fr; g_f.pos = uint32_t(fr);
 		for(int c = 0; c < 2; ++c) wav.push_back(float(int32_t(uint32_t(o[c][0]) << 8) >> 8) / 8388608.f);
 		if(fr == 2040) { dsp.disableESSI1(); for(uint32_t c : {0x6a01, 0x7c00, 0x5e01, 0x5f00, 0x7f7f, 0x5c40, 0x5d10, 0x7a00}) ctl(c); preset(); }
 		if(!getenv("START")) { if(fr == 10240) midi({0x90, 60, 100}); if(fr == 30720) midi({0x80, 60, 0}); }
@@ -48,5 +52,5 @@ int main(int n, char** v)
 		if(fr >= len) done = true;
 	});
 	auto boot = rom.bootDSP(dsp); dsp.startDSPThread(false); boot.detach(); while(!done) std::this_thread::sleep_for(std::chrono::milliseconds(20));
-	if(dw) fclose(dw); printf("longest queue %zu words\n", maxq); synthLib::WavWriter w; w.write(v[3], 32, true, 2, 46875, wav); fflush(stdout); _exit(0);
+	if(dw) fclose(dw); if(g_f.f) fclose(g_f.f); printf("longest queue %zu words\n", maxq); synthLib::WavWriter w; w.write(v[3], 32, true, 2, 46875, wav); fflush(stdout); _exit(0);
 }

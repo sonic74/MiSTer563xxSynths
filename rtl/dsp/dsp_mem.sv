@@ -26,7 +26,11 @@ module dsp_mem (
 	input  logic        h_we,
 	input  logic [1:0]  h_space,     // 0 = P, 1 = X, 2 = Y
 	input  logic [23:0] h_addr,
-	input  logic [23:0] h_wdata
+	input  logic [23:0] h_wdata,
+
+	// listening (pictures): stores and loads, one clock late
+	output logic        t_sx, t_sy, t_rd,
+	output logic [23:0] t_xa, t_xd, t_ya, t_yd, t_xq, t_ra           // t_ra: address of the load
 );
 	function automatic logic is_ext(input logic [23:0] a); is_ext = (a[23:17] == 7'd1); endfunction
 	function automatic logic is_int(input logic [23:0] a); is_int = (a[23:17] == 7'd0); endfunction
@@ -91,4 +95,9 @@ module dsp_mem (
 	assign x_q = xc ? cap : xe ? eb_q : xq;
 	assign y_q = ye ? eb_q : yq;
 	assign p_q = pe ? eb_q : pb_q;
+	logic rd_q; logic [23:0] ra_q;
+	always_ff @(posedge clk) begin
+		t_sx <= s_x && s_ready && !rst; t_sy <= s_y && s_ready && !rst; rd_q <= m_rdx && m_ready; t_rd <= rd_q;
+		t_xa <= s_xa; t_xd <= s_xd; t_ya <= s_ya; t_yd <= s_yd; t_xq <= x_q; ra_q <= m_xa; t_ra <= ra_q;
+	end
 endmodule

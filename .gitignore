@@ -14,7 +14,7 @@ boot.rom
 obj/
 __pycache__/
 /sim/*/tb
-/sim/video/obj_*/
+/sim/*/obj_*/
 /sim/video/tb_*
 /sim/audio/clip
 /sim/core/coretb
