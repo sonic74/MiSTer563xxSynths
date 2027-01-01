@@ -430,9 +430,17 @@ start) the firmware loads the table of every new sound into the next of 8 banks 
 reads gave the test pattern, a ramp. Not noticed because without the mode dump (and so in all earlier replays) only bank 0 is used. Replay `PROGS=1 xtdsp` (mode dump,
 4 program changes): v1.0 differs from 2.62 s on, the first note with bank 2.
 - Waves: 128K x 9 bits of block RAM (mw_dsp_mem.sv). Effects: DDR3 at $30100000, two words per 64 bits, through mw_fx_mem.sv: 16 lines of 8 words, fully associative,
-  neighbour line fetched ahead in the direction of travel, writes through a FIFO of 32. A hit costs one clock more than block RAM. mw_ddr_mux.sv shares the port with mw_rom.
+  one step of the read pointer fetched ahead (below), writes through a FIFO of 32. A hit costs one clock more than block RAM. mw_ddr_mux.sv shares the port with mw_rom.
 - Why this way round (tools/xtload/xtfx.cpp): effects 2 to 6 reads and up to 6 writes per sample, nearly all next to an address of the sample before; waves at least 161
   reads per sample. A direct mapped cache would miss all the time (delay lines on the same index). 8 lines are too few for effects 32-34, with 16 nearly nothing waits
   except effect 34 in single mode (0.3 per sample).
 - Tests: `sim/run_mw_fx.sh` (against a plain memory, 12 seeds), `sim/run_mw_dsp.sh` has a DDR3 model with random delays. Bit-identical: the standard run (162435 frames),
   `PROGS=1` (122371), `FX=1` (effects 32, 33, 34, 6 with notes, 130307). Recordings: `PROGS=1 xtdsp lower upper prefix`, then `sim/run_mw_dsp.sh 3.2 prefix`.
+- First version (b920651) fetched only the neighbour line. Multi mode, 8 parts with 8 effects, all delay times set to 127: the pointers glide by up to 18 words per
+  sample, every read missed, up to 120 clocks of waiting per sample on average (budget: about 60), the DSP was late twice (16 samples each, a click). With an ideal memory
+  the same replay was identical. Now the last 8 read addresses are remembered, the nearest one (within 64 words) gives the step, the line one step ahead (and 2 words
+  further) is fetched; lines read since the last round are passed over once when replacing. Recorded accesses: 109 -> 10.5 clocks per sample in the worst phase, 8 as
+  before in steady state. Bit-identical: standard, `PROGS=1`, `FX=1`, `MULTI=1` (9.6 s, 389536 frames, about 25 minutes).
+- Fast check with real addresses: `MULTI=1 FXLOG=334000 xtdsp lower upper prefix`, then `sim/run_mw_fx.sh 24 prefix_fx.bin`.
+- Builds, setup slack HDMI / core in ns: seed 1 0.074/0.615, 3 0.286/0.786, 4 0.331/1.153, 5 0.606/0.722; about 33300 ALMs (80 %), 349 M10K (v1.0: 520).
+- On the MiSTer: b920651 seed 1 played the demo song without dropouts, also with the OSD open.

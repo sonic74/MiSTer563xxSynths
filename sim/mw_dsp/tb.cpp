@@ -45,7 +45,7 @@ int main(int argc, char** argv)
 	Verilated::commandArgs(argc, argv);
 	auto& T = *new Vmw_dsp;
 	// DDR3 with the effects memory: busy now and then, a burst starts 25 to 60 clocks after the request, sometimes much later
-	std::vector<uint32_t> ddr(0x18000); std::deque<std::pair<int, uint32_t>> rq; uint32_t rs = 1; uint64_t fxr = 0, fxw = 0;
+	std::vector<uint32_t> ddr(0x20000); std::deque<std::pair<int, uint32_t>> rq; uint32_t rs = 1; uint64_t fxr = 0, fxw = 0;
 	auto rnd = [&] { rs = rs * 1664525u + 1013904223u; return rs >> 8; };
 	auto tick = [&] {
 		T.fx_busy = rnd() % 8 == 0; T.fx_valid = 0;

@@ -68,6 +68,8 @@ static int g_watchN = 0; static int64_t g_watch = getenv("WATCH") ? strtol(geten
 static void onMem(dsp56k::EMemArea a, dsp56k::TWord ad, bool w, dsp56k::TWord v)
 {
 	if(a > 2) return;
+	static const uint64_t fxFrom = getenv("FXLOG") ? strtoull(getenv("FXLOG"), nullptr, 10) : ~0ull;	// effects memory accesses from this sample on, for 19000 samples: <prefix>_fx.bin (sim/run_mw_fx.sh)
+	if(a && ad >= 0x80000 && ad < 0x98000 && g_sample >= fxFrom && g_sample < fxFrom + 19000) { static FILE* lf = fopen((g_prefix + "_fx.bin").c_str(), "wb"); const uint32_t q[4] = {(uint32_t)g_sample, (uint32_t)g_n, ad - 0x80000, w ? 1u : 0u}; fwrite(q, 4, 4, lf); fflush(lf); }
 	if(a == dsp56k::MemArea_X && (int64_t)ad == g_watch && g_watchN++ < 40) printf("WATCH x:%06x %c %06x pc %04x sample %llu\n", ad, w ? 'w' : 'r', w ? v : D->memory().get(dsp56k::MemArea_X, ad), g_pc, (unsigned long long)g_sample);
 	if(ad >= 0xffff80) { auto& p = g_periph[(a << 24) | ad]; (w ? p.second : p.first)++; if(w && g_periphVals[(a << 24) | ad].size() < 16) g_periphVals[(a << 24) | ad].insert(v);
 		if(w && a == dsp56k::MemArea_X && ad == 0xffffc7) { uint64_t k; int64_t nn; uint32_t ww; pos(k, nn, ww); fprintf(g_host, "T %llu %lld %d %06x\n", (unsigned long long)k, (long long)nn, ww, v); }

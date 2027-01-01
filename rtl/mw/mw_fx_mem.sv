@@ -1,7 +1,8 @@
 // Effects memory of the Microwave's DSP ($80000-$97fff, 96K words of 24 bits) in DDR3. The delay lines are read at addresses that move by
-// one word per sample, at most 6 reads and 6 writes per sample: 16 lines of 8 words are kept here (fully associative, replaced in turn), the
-// neighbour in the direction of travel is fetched ahead. A read that hits costs one extra clock. Writes go to DDR3 through a FIFO and into the
-// line if it is here. Two words per 64 bits. One tag comparison per clock: stores first, then the fetch unit, then loads.
+// one word per sample, or by up to about 20 while a delay time changes; at most 6 reads and 24 writes per sample. 16 lines of 8 words are kept
+// here (fully associative, replaced in turn except those read lately). The last 8 read addresses are remembered: the nearest one gives the step,
+// and the line one step ahead is fetched before the next sample needs it. A read that hits costs one extra clock. Writes go to DDR3 through a
+// FIFO and into the line if it is here. Two words per 64 bits. One tag comparison per clock: stores first, then the fetch unit, then loads.
 module mw_fx_mem (
 	input  logic        clk, rst,
 	// load of the DSP: l_req and l_addr stay until l_ok; l_q one clock after l_ok
@@ -71,11 +72,18 @@ module mw_fx_mem (
 	always_ff @(posedge clk) odd <= l_addr[0];
 	assign l_q = odd ? q1 : q0;
 
-	// direction of travel: second read of a line at another place
-	logic [3:0]  lo [16]; logic [15:0] up, dn;                         // {valid, place of the last read}; already asked for the next / previous line
-	logic        tv; logic [3:0] ti, tl; logic [2:0] to; logic [13:0] tg;
-	wire         go_up = tv && tl[3] && to > tl[2:0] && !up[ti];
-	wire         go_dn = tv && tl[3] && to < tl[2:0] && !dn[ti];
+	// step of each read pointer: a read address is compared with the last 8 ones, one per clock (1 = difference, 2 = nearest so far)
+	(* ramstyle = "MLAB, no_rw_check" *) logic [16:0] aq [8]; logic [2:0] aq_w, aq_r;
+	(* ramstyle = "MLAB, no_rw_check" *) logic [16:0] last [8]; logic [2:0] last_w;
+	typedef enum logic [2:0] { T_IDLE, T_SCAN, T_END1, T_END2, T_ASK1, T_ASK2 } tst_t;
+	tst_t        tst;
+	logic [16:0] ta, td, tn; logic [2:0] tj, tj1, tb; logic tv1, tf; logic [6:0] ts;  // ts: step so far, tf: found
+	wire         near_ = td[16:6] == '0 || td[16:6] == '1;                          // -64..63
+	wire  [5:0]  mag  = td[6] ? ~td[5:0] : td[5:0];
+	wire  [5:0]  magb = ts[6] ? ~ts[5:0] : ts[5:0];
+	wire  [16:0] tn2  = tn + (ts == 7'd0 ? 17'd0 : ts[6] ? -17'd2 : 17'd2);           // a little further, steps are not whole numbers
+	// lines read lately are passed over once
+	logic [15:0] used;
 
 	wire quiet = !sv1 && !sv2;
 	always_ff @(posedge clk) begin
@@ -83,12 +91,21 @@ module mw_fx_mem (
 		sv1 <= s_take; sa1 <= s_addr; sd1 <= s_data;
 		sv2 <= sv1; so2 <= sa1[2:0]; sd2 <= sd1;
 		if (s_take) begin wf[wf_w] <= {s_addr, s_data}; wf_w <= wf_w + 5'd1; end
-		// travel
-		tv <= l_ok; ti <= hi; to <= l_addr[2:0]; tg <= l_addr[16:3]; tl <= lo[hi];
-		if (l_ok) lo[hi] <= {1'b1, l_addr[2:0]};
-		if (go_up) up[ti] <= 1'b1;
-		if (go_dn) dn[ti] <= 1'b1;
-		if (go_up || go_dn) begin pq[pq_w] <= go_up ? tg + 14'd1 : tg - 14'd1; pq_w <= pq_w + 3'd1; end
+		// steps
+		if (l_ok) begin aq[aq_w] <= l_addr; aq_w <= aq_w + 3'd1; end
+		tv1 <= tst == T_SCAN; tj1 <= tj; td <= ta - last[tj];
+		if (tv1 && near_ && (!tf || mag < magb)) begin tf <= 1'b1; ts <= td[6:0]; tb <= tj1; end
+		case (tst)
+			T_IDLE: if (aq_w != aq_r) begin ta <= aq[aq_r]; aq_r <= aq_r + 3'd1; tj <= 3'd0; tf <= 1'b0; ts <= 7'd0; tst <= T_SCAN; end
+			T_SCAN: begin tj <= tj + 3'd1; if (tj == 3'd7) tst <= T_END1; end
+			T_END1: tst <= T_END2;
+			T_END2: begin last[tf ? tb : last_w] <= ta; if (!tf) last_w <= last_w + 3'd1; tn <= ta + {{10{ts[6]}}, ts}; tst <= tf ? T_ASK1 : T_IDLE; end
+			T_ASK1: begin if (tn[16:3] != ta[16:3]) begin pq[pq_w] <= tn[16:3]; pq_w <= pq_w + 3'd1; end ta[16:3] <= tn[16:3]; tn <= tn2; tst <= T_ASK2; end
+			T_ASK2: begin if (tn[16:3] != ta[16:3]) begin pq[pq_w] <= tn[16:3]; pq_w <= pq_w + 3'd1; end tst <= T_IDLE; end
+			default: tst <= T_IDLE;
+		endcase
+		// the next line to replace
+		if (used[way] && fst != F_TEST) begin used[way] <= 1'b0; way <= way + 4'd1; end
 		// a load that is not here
 		if (lr && !hit && l_req) begin dm <= 1'b1; dml <= l_addr[16:3]; end
 		// DDR3
@@ -106,9 +123,9 @@ module mw_fx_mem (
 			        else if (pq_any) begin fl <= pq[pq_r]; pq_r <= pq_r + 3'd1; fst <= F_LOOK; end
 			F_LOOK: if (!sv1) fst <= F_TEST;
 			F_TEST: if (hit) fst <= F_IDLE;
-			        else if (!quiet) fst <= F_LOOK;
+			        else if (!quiet || used[way]) fst <= F_LOOK;
 			        else begin
-				tag[way] <= fl; val[way] <= 1'b1; lo[way] <= 4'd0; up[way] <= 1'b0; dn[way] <= 1'b0;
+				tag[way] <= fl; val[way] <= 1'b1;
 				fe <= way; way <= way + 4'd1; filling <= 1'b1; fmask <= 8'd0; beat <= 2'd0; fst <= F_WAIT;
 			end
 			// everything stored before the line got its place has to be in DDR3; later stores go into the line, too
@@ -117,13 +134,14 @@ module mw_fx_mem (
 			F_READ: if (blast) begin filling <= 1'b0; fst <= F_IDLE; end    // the last words are being written
 			default: fst <= F_IDLE;
 		endcase
+		if (l_ok) used[hi] <= 1'b1;
 		if (rst) begin
-			val <= 16'd0; sv1 <= 1'b0; sv2 <= 1'b0; dm <= 1'b0; pq_r <= pq_w; tv <= 1'b0;      // a fetch under way is finished
+			val <= 16'd0; sv1 <= 1'b0; sv2 <= 1'b0; dm <= 1'b0; pq_r <= pq_w; aq_r <= aq_w; tst <= T_IDLE; tv1 <= 1'b0;      // a fetch under way is finished
 			if (fst == F_LOOK || fst == F_TEST) fst <= F_IDLE;
 		end
 	end
 	initial begin
 		val = 16'd0; sv1 = 1'b0; sv2 = 1'b0; wf_w = 5'd0; wf_r = 5'd0; wf_n = 6'd0; wf_full = 1'b0; fst = F_IDLE; way = 4'd0; filling = 1'b0;
-		dm = 1'b0; pq_w = 3'd0; pq_r = 3'd0; d_rd = 1'b0; d_we = 1'b0; bv = 1'b0; lr = 1'b0; tv = 1'b0; blast = 1'b0;
+		dm = 1'b0; pq_w = 3'd0; pq_r = 3'd0; d_rd = 1'b0; d_we = 1'b0; bv = 1'b0; lr = 1'b0; tv1 = 1'b0; aq_w = 3'd0; aq_r = 3'd0; last_w = 3'd0; tst = T_IDLE; used = 16'd0; blast = 1'b0;
 	end
 endmodule
