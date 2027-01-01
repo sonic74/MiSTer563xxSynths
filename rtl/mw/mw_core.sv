@@ -46,6 +46,11 @@ module mw_core #(
 	output logic [95:0] audio4,
 	output logic        audio_strobe,
 
+	// for the picture of the wavetables (mw_table_view)
+	output logic        wv_we, output logic [16:0] wv_a, output logic [7:0] wv_d,
+	output logic        rs_we, output logic [4:0]  rs_k, output logic [8:0] rs_w,
+	output logic        lv_we, output logic [3:0]  lv_n, output logic       lv_on,
+
 	// DDR3 for the effects memory (mw_fx_mem)
 	input  logic        fx_busy,
 	output logic        fx_rd, fx_we,
@@ -201,7 +206,7 @@ module mw_core #(
 		.clk, .rst(rst || dsp_rst), .reset_pc(dsp_pc),
 		.h_we(dsp_h_we), .h_space(2'd0), .h_addr(dsp_h_addr), .h_wdata(dsp_h_wdata),
 		.host_rx_wr, .host_rx_data, .host_rx_full, .host_rx_count(), .host_tx_rd, .host_tx_data, .host_tx_empty, .host_flags_out,
-		.audio4, .audio_strobe,
+		.audio4, .audio_strobe, .wv_we, .wv_a, .wv_d, .rs_we, .rs_k, .rs_w, .lv_we, .lv_n, .lv_on,
 		.fx_busy, .fx_rd, .fx_we, .fx_addr, .fx_din, .fx_be, .fx_dout, .fx_valid,
 		.dbg_hold(1'b0), .dbg_retire(), .dbg_retire_pc(), .dbg_retire_int(), .dbg_retire_ir(), .dbg_unimpl(dbg_dsp_unimpl),
 		.dbg_x1_tag(), .dbg_x1_pc(), .dbg_in_long(), .dbg_dsr0_ovr(1'b0), .dbg_dsr0_val(24'd0)

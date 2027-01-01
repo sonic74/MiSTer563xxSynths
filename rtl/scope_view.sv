@@ -1,6 +1,6 @@
 // Oscilloscope and spectrum of both cores: a layer for the 640x480 screen, x 31..608, lines 118..448 (combinational from h and v, as the
 // screens draw everything one pixel later). Left cyan, right orange; spectrum of L+R, 30 Hz..20 kHz, 0.75 dB per line, 24 dB grid.
-module scope_view #(parameter bit FS40K = 1'b0) (     // sample rate: 46875 Hz or 40 kHz
+module scope_view #(parameter bit FS40K = 1'b0, parameter bit HALF = 1'b0) (     // sample rate: 46875 Hz or 40 kHz; HALF: only the left half, x 31..320
 	input  logic        clk, ce_pix,
 	input  logic [9:0]  h, v,
 	input  logic        frame_end,
@@ -9,12 +9,14 @@ module scope_view #(parameter bit FS40K = 1'b0) (     // sample rate: 46875 Hz o
 	output logic        on,
 	output logic [23:0] rgb
 );
-	// waveform, lines 119..278, columns 32..607
+	localparam logic [9:0] XE = HALF ? 10'd320 : 10'd608;      // right edge
+	localparam logic [2:0] BW = HALF ? 3'd2 : 3'd5;            // width of a bar without the gap
+	// waveform, lines 119..278, columns 32..607 (319)
 	logic signed [7:0] yl, yr, yl1, yr1;
 	logic signed [10:0] cy;
-	waveform waveform (.clk, .strobe, .l(l), .r(r), .vblank(frame_end), .x(h - 10'd32), .yl, .yr);
+	waveform #(.POINTS(HALF ? 288 : 576)) waveform (.clk, .strobe, .l(l), .r(r), .vblank(frame_end), .x(h - 10'd32), .yl, .yr);
 	always_ff @(posedge clk) if (ce_pix) begin yl1 <= yl; yr1 <= yr; end
-	wire in_x = (h >= 10'd32) && (h < 10'd608);
+	wire in_x = (h >= 10'd32) && (h < XE);
 	wire in_w = in_x && (v >= 10'd119) && (v < 10'd279);
 	assign cy = 11'sd198 - $signed({1'b0, v});
 	function automatic logic trace(input logic signed [7:0] ya, input logic signed [7:0] yb, input logic signed [10:0] c, input logic first);
@@ -24,21 +26,21 @@ module scope_view #(parameter bit FS40K = 1'b0) (     // sample rate: 46875 Hz o
 	wire tr_l = in_w && trace(yl, yl1, cy, h == 10'd32);
 	wire tr_r = in_w && trace(yr, yr1, cy, h == 10'd32);
 
-	// spectrum, lines 288..447 (0.75 dB per line), 96 columns of 6 pixels
+	// spectrum, lines 288..447 (0.75 dB per line), 96 columns of 6 (3) pixels
 	logic [6:0] sc; logic [2:0] sp; logic [7:0] bar, peak;
 	always_ff @(posedge clk) if (ce_pix) begin
 		if (h == 10'd31) begin sc <= 7'd0; sp <= 3'd0; end
-		else if (sp == 3'd5) begin sp <= 3'd0; if (sc != 7'd95) sc <= sc + 7'd1; end
+		else if (sp == BW) begin sp <= 3'd0; if (sc != 7'd95) sc <= sc + 7'd1; end
 		else sp <= sp + 3'd1;
 	end
 	spectrum #(.FS40K(FS40K)) spectrum (.clk, .strobe, .l(l), .r(r), .start(frame_end), .col(sc), .bar, .peak);
 	wire in_s = in_x && (v >= 10'd288) && (v < 10'd448);
 	wire [9:0] up = 10'd448 - v;                              // 1 = lowest line
-	wire sbar = in_s && (sp != 3'd5) && (up <= {2'd0, bar});
-	wire spk  = in_s && (sp != 3'd5) && (up == {2'd0, peak}) && (peak != 8'd0);
+	wire sbar = in_s && (sp != BW) && (up <= {2'd0, bar});
+	wire spk  = in_s && (sp != BW) && (up == {2'd0, peak}) && (peak != 8'd0);
 	// frames and grid: 24 dB lines, zero line
 	wire frame = (in_x && (v == 10'd118 || v == 10'd279 || v == 10'd287 || v == 10'd448))
-	          || (((v >= 10'd118 && v <= 10'd279) || (v >= 10'd287 && v <= 10'd448)) && (h == 10'd31 || h == 10'd608));
+	          || (((v >= 10'd118 && v <= 10'd279) || (v >= 10'd287 && v <= 10'd448)) && (h == 10'd31 || h == XE));
 	wire grid = (in_w && v == 10'd198) || (in_s && up[4:0] == 5'd0);
 
 	always_comb begin

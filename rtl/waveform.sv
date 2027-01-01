@@ -1,6 +1,6 @@
-// Oscilloscope memory: 576 points per channel, every second sample (25 ms). Records all the time, every picture shows the latest rising zero crossing
-// of L+R behind which all 576 points are there; without one (silence, very low notes) the latest points
-module waveform (
+// Oscilloscope memory: 576 points (or POINTS) per channel, every second sample (25 ms). Records all the time, every picture shows the latest rising zero crossing
+// of L+R behind which all these points are there; without one (silence, very low notes) the latest points
+module waveform #(parameter int POINTS = 576) (
 	input  logic        clk,
 	input  logic        strobe,
 	input  logic signed [15:0] l, r,
@@ -8,7 +8,7 @@ module waveform (
 	input  logic [9:0]  x,                  // display column, data one clock later
 	output logic signed [7:0] yl, yr        // -80 .. 79
 );
-	localparam logic [10:0] N = 11'd576;
+	localparam logic [10:0] N = 11'(POINTS);
 	(* ramstyle = "M10K" *) logic [15:0] mem [2048];      // ring: 576 shown + up to 400 written during a picture + age of the crossing
 	(* ramstyle = "M10K" *) logic        trg [1024];      // crossing at this point?
 	logic half, armed, tq, found; logic [10:0] wp, at, start, age;

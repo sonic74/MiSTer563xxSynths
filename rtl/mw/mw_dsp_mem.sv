@@ -42,6 +42,11 @@ module mw_dsp_mem (
 	input  logic [23:0] h_addr,
 	input  logic [23:0] h_wdata,
 
+	// for the picture of the wavetables, see mw_table_view
+	output logic        wv_we, output logic [16:0] wv_a, output logic [7:0] wv_d,
+	output logic        rs_we, output logic [4:0]  rs_k, output logic [8:0] rs_w,
+	output logic        lv_we, output logic [3:0]  lv_n, output logic       lv_on,
+
 	// DDR3 for the effects, see mw_fx_mem
 	input  logic        fx_busy,
 	output logic        fx_rd, fx_we,
@@ -94,6 +99,18 @@ module mw_dsp_mem (
 		.s_req(!rst && (sxf || syf)), .s_addr(sxf && !s2 ? s_xa[16:0] : s_ya[16:0]), .s_data(sxf && !s2 ? s_xd : s_yd), .s_ok(fs_ok),
 		.d_busy(fx_busy), .d_rd(fx_rd), .d_we(fx_we), .d_addr(fx_addr), .d_din(fx_din), .d_be(fx_be), .d_dout(fx_dout), .d_valid(fx_valid)
 	);
+
+	// what the picture needs, everything registered
+	logic [8:0] lastw;
+	wire  [23:0] lvd = s_xd ^ 24'h800000;
+	wire  [23:0] lva = s_xa - 24'h134;
+	wire  [23:0] rsa = s_ya - 24'h00c;
+	always_ff @(posedge clk) begin
+		wv_we <= !rst && (sxe || sye); wv_a <= sye ? s_ya[16:0] : s_xa[16:0]; wv_d <= sye ? s_yd[23:16] : s_xd[23:16];
+		if (m_rdy && is_wave(m_ya)) lastw <= m_ya[16:8];
+		rs_we <= !rst && s_y && rsa < 24'd20; rs_k <= rsa[4:0]; rs_w <= lastw;
+		lv_we <= !rst && s_x && lva < 24'd40 && lva[1:0] == 2'd0; lv_n <= lva[5:2]; lv_on <= lvd[23:15] != 9'd0;
+	end
 
 	logic [23:0] pa_q, pb_q, xq, yq, xdq;
 	logic [8:0]  wa_q, wb_q;

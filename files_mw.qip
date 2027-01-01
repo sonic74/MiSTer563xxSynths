@@ -37,5 +37,6 @@ set_global_assignment -name SYSTEMVERILOG_FILE rtl/interp8.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/spectrum.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/waveform.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/scope_view.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/mw/mw_table_view.sv
 set_global_assignment -name SYSTEMVERILOG_FILE MicrowaveXT.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/vid_timing.sv

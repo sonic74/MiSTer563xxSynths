@@ -445,3 +445,15 @@ reads gave the test pattern, a ramp. Not noticed because without the mode dump (
 - Builds, setup slack HDMI / core in ns: seed 1 0.074/0.615, 3 0.286/0.786, 4 0.331/1.153, 5 0.606/0.722; about 33300 ALMs (80 %), 349 M10K (v1.0: 520).
 - On the MiSTer: b920651 seed 1 played the demo song without dropouts, also with the OSD open. Seed 5 of the final version: sounds are right (reported by user); released as v1.1
   (the Virus core in it is the one of v1.0, the smaller and faster Virus builds since then were not tried on hardware).
+
+### Wavetable view of the Microwave (2027-01-01, not tried on hardware yet)
+Right half of the scope area (rtl/mw/mw_table_view.sv); waveform (288 points, 1:1) and spectrum (96 x 3 pixels) in the left half (`HALF` of scope_view, Virus unchanged).
+Mesh of waves 0-60 of a bank with hidden lines removed, waves of the sounding voices on top (wave 1 cyan, wave 2 orange); 61-63 are the fixed basic waves, drawn only when played.
+- Where the DSP program keeps things: the sample routine ($0121, 10 voices) reads 8 samples of a wave, the result goes to Y $0c + 2 * voice + oscillator; the last wave address before that
+  store tells bank and wave. Level of voice n: X $134 + 4 n, $800000 = silent, upwards. Silent voices keep reading waves, so the level is needed (shown above 1/512).
+- mw_dsp_mem only registers these accesses for the picture, the DSP does not wait. Own copy of the waves (64K x 7 bits), two picture buffers of 280 x 329 x 2 bits that change places
+  at the end of a frame.
+- Which bank: the one being played stays; two small pictures when voices use another one too (the busiest). A newly loaded table is shown at once if nothing sounds.
+- Tests: `sim/run_mw_table.sh` (recordings of tools/xtload/xtwave; 45 pictures equal to ones painted independently from back to front; drawing takes 250,000 of 1,201,000 clocks),
+  `sim/run_video.sh`. DSP alone with `PROGS=1`: bit-identical, reported waves and sounding voices equal to the emulator's at all 583 compared samples. The whole-core simulation was not repeated.
+- Builds, setup slack HDMI / core in ns: seed 1 0.336/0.871, 3 0.406/0.773, 4 **-0.149**/0.845, 5 0.334/0.916; about 34,050 ALMs (81 %), 450 M10K.

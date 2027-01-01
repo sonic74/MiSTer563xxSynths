@@ -1,5 +1,5 @@
 // Screen of the Microwave core, 640x480 at about 60 Hz (progressive or interlaced, see vid_timing.sv): the 2 x 40 character LCD of the front panel (5x8 dots, HD44780 font),
-// the MIDI LED left of it, the other LEDs and a level meter below, oscilloscope and spectrum, a message line (saving). Background red: wrong firmware file, dark yellow: no firmware.
+// the MIDI LED left of it, the other LEDs and a level meter below, oscilloscope, spectrum and the wavetables being played, a message line (saving). Background red: wrong firmware file, dark yellow: no firmware.
 module mw_video (
 	input  logic        clk,                      // 72 MHz
 	input  logic        il,                       // interlaced 15 kHz
@@ -12,12 +12,17 @@ module mw_video (
 	input  logic        rom_bad, rom_loaded, rom_need2,
 	input  logic [3:0]  msg,                      // 0 = none, else see msg_text
 	input  logic        strobe,                   // audio, 40 kHz
-	input  logic [15:0] l, r_in
+	input  logic [15:0] l, r_in,
+	input  logic        wv_we, input logic [16:0] wv_a, input logic [7:0] wv_d,        // for the wavetables, see mw_table_view
+	input  logic        rs_we, input logic [4:0]  rs_k, input logic [8:0] rs_w,
+	input  logic        lv_we, input logic [3:0]  lv_n, input logic       lv_on
 );
 	logic [9:0] h, v; logic hs_c, vs_c, de_c, frame_end;
 	vid_timing timing (.clk, .il, .ce_pix, .h, .v, .hs(hs_c), .vs(vs_c), .de(de_c), .f1, .frame_end);
 	logic scope_on; logic [23:0] scope_rgb;
-	scope_view #(.FS40K(1'b1)) scope (.clk, .ce_pix, .h, .v, .frame_end, .strobe, .l(l), .r(r_in), .on(scope_on), .rgb(scope_rgb));
+	scope_view #(.FS40K(1'b1), .HALF(1'b1)) scope (.clk, .ce_pix, .h, .v, .frame_end, .strobe, .l(l), .r(r_in), .on(scope_on), .rgb(scope_rgb));
+	logic tab_on; logic [23:0] tab_rgb;
+	mw_table_view tables (.clk, .wv_we, .wv_a, .wv_d, .rs_we, .rs_k, .rs_w, .lv_we, .lv_n, .lv_on, .h, .v, .frame_end, .on(tab_on), .rgb(tab_rgb));
 	(* ramstyle = "M10K" *) logic [4:0] font [2048];     // all 256 characters: the texts of the demo song contain umlauts
 	`include "lcd_font_256.svh"
 
@@ -111,6 +116,7 @@ module mw_video (
 		if (in_midi) {r, g, b} <= leds[0] ? 24'h30f040 : 24'h103010;
 		if (in_m) {r, g, b} <= !m_on ? 24'h202028 : h >= MX + 10'd225 ? 24'hff4000 : 24'h20c040;
 		if (scope_on) {r, g, b} <= scope_rgb;
+		if (tab_on) {r, g, b} <= tab_rgb;
 		if (in_msg && dot) {r, g, b} <= 24'hd0d8f0;
 		if (!de_c) {r, g, b} <= 24'd0;
 	end
