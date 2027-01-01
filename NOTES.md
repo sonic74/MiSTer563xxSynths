@@ -401,3 +401,25 @@ All variants are bit-identical to the released modules (old and new in lockstep,
 
 - The slowest paths of the failed builds that were examined are in the DSP core, not in the changed modules: the design gets harder to place. The Virus meets the timing with all of them.
 - Block RAM is not short (33 free), margin and logic of the Microwave are. If it gets short: halve the sine table first, keep the history of interp8 in M10K.
+
+### Less logic and more timing margin, both cores (2027-01-01)
+Simulated and built only, not tried on hardware yet. Three rounds of builds, each on top of the one before; setup slack in ns, worst corner:
+
+| Build | 1: core | 1: HDMI | 2: core | 2: HDMI | 3: core | 3: HDMI |
+|---|---|---|---|---|---|---|
+| Microwave seed 1 | 0.054 | **-0.111** | 0.858 | **-0.254** | 0.996 | 0.264 |
+| Microwave seed 3 | **-0.467** | 0.197 | 0.827 | 0.189 | 0.657 | **-0.108** |
+| Microwave seed 4 | 0.186 | 0.393 | 0.795 | 0.310 | 1.035 | 0.199 |
+| Microwave seed 5 | 0.225 | 0.096 | 0.687 | **-0.065** | 1.137 | 0.200 |
+| Virus seed 1 | 0.987 | 0.676 | 0.886 | 0.448 | 0.191 | 0.495 |
+| Virus seed 2 | 0.748 | 0.747 | 0.607 | 0.480 | 0.685 | 0.453 |
+
+Size: Microwave 35,850 -> about 33,200 ALMs (86 -> 79 %), 522 M10K; Virus 25,500 -> about 24,250 (61 -> 58 %), 523 M10K.
+1. Knob values (`mw_knobs.sv`) and spectrum bars (`spectrum.sv`) in block RAM, CHK2 of the CPU32 in three steps. Old and new in lockstep: no lasting
+   differences, one tie (dump and controller write the same value in the same clock: the new version takes the fresher one). CHK2/CMP2: `sim/run_mw_chk2.sh`.
+2. DSP: words are predecoded in front of the F2 register, not behind it. Before, program RAM register -> predecode -> queue bypass -> decode was the slowest
+   path of all Microwave builds. Same clocks; `run_mw_dsp.sh` bit-identical, `run_cosim.sh` 2 M instructions without errors.
+3. No shift register recognition for the HDMI shadow mask (.qsf): its delay line was in a block RAM far away from the OSD (3.8 of 6.7 ns in one wire) and
+   was the failing path of round 2. The path is gone. What is left are paths inside the framework: a counter of the scaler (`ascal.o_vcpt_pre3`, the failure
+   of seed 3) and the sync delay of the OSD, which is now in a block RAM instead (-> `csync.h_cnt`, 0.2 ns).
+The core clock is not the limit any more. The HDMI clock still is: differences of 0.2 - 0.4 ns between seeds are larger than its margin.

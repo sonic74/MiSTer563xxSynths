@@ -73,6 +73,9 @@ set_global_assignment -name VERILOG_MACRO "MISTER_DISABLE_YC=1"
 # Disable ALSA audio output to save some resources
 set_global_assignment -name VERILOG_MACRO "MISTER_DISABLE_ALSA=1"
 
+# the delay line of the shadow mask in registers next to the OSD, not in a block RAM far away (HDMI clock timing)
+set_instance_assignment -name AUTO_SHIFT_REGISTER_RECOGNITION OFF -to "shadowmask:HDMI_shadowmask"
+
 source sys/sys.tcl
 source sys/sys_analog.tcl
 source files_mw.qip
