@@ -76,6 +76,9 @@ set_global_assignment -name SEED 1
 # the delay line of the shadow mask in registers next to the OSD, not in a block RAM far away (HDMI clock timing)
 set_instance_assignment -name AUTO_SHIFT_REGISTER_RECOGNITION OFF -to "shadowmask:HDMI_shadowmask"
 
+# the framework can reprogram only output counter 5 of the HDMI clock (pll_cfg_hdmi.v)
+set_location_assignment PLLOUTPUTCOUNTER_X0_Y5_N1 -to "pll_hdmi:pll_hdmi|pll_hdmi_0002:pll_hdmi_inst|altera_pll:altera_pll_i|altera_cyclonev_pll:cyclonev_pll|counter[0].output_counter"
+
 source sys/sys.tcl
 source sys/sys_analog.tcl
 source files.qip

@@ -15,6 +15,8 @@ for m in $W/db/$P.r[ao]m*.hdl.mif; do
 	[ $n = 0 ] || { echo "MEMORY WITHOUT CONTENTS: $(basename $m), $n words - no release written"; exit 1; }
 done
 grep -E "Status|ALMs|RAM Blocks|DSP Blocks" $W/output_files/$P.fit.summary
+# the framework can reprogram only output counter 5 of the HDMI clock (sys/pll_cfg/pll_cfg_hdmi.v); with another one only resolutions with the default division work (issue 1)
+grep -q "pll_hdmi.*divclk\[0\].*PLLOUTPUTCOUNTER_X0_Y5_N1" $W/output_files/$P.fit.rpt || { echo "HDMI CLOCK ON THE WRONG OUTPUT COUNTER - no release written"; exit 1; }
 if grep -q "Slack : -" $W/output_files/$P.sta.summary; then
 	grep -B1 -A1 "Slack : -" $W/output_files/$P.sta.summary; echo "TIMING NOT MET - no release written"; exit 1
 fi

@@ -501,3 +501,9 @@ adding or moving a label needs only this script (and the rows in YM / YV). Micro
   First Virus builds failed: Quartus reads the `include of the other generate branch, too, so both text tables must be in rtl/ (run_video now searches only the folders of each project).
 - Builds with the final layout (HDMI / core ns, setup): Microwave seed 1 0.253/0.627, 4 0.525/0.669, 5 0.103/1.045; seed 3 failed (hold -0.026 in the core clock, no release); 34,060 ALMs (81 %), 473 M10K.
   Virus (smallest two): seed 1 0.514/0.612, 2 0.365/0.395, 3 0.376/0.403, 4 0.086/0.689; 25,876 ALMs (62 %), 529 M10K (96 %). Chosen: Microwave seed 4, Virus seed 1.
+
+### HDMI pixel clock: output counter 5 (2027-01-02, issue 1)
+- The framework's sys/pll_cfg/pll_cfg_hdmi.v (cut down by MiSTer) writes only output counter 5 of the HDMI PLL. Quartus is free to choose: the Virus with seed 2 got counter 7 (v1.3, and an unreleased build), all others of 33 builds 5.
+  Then the division stays 3 and only pixel clocks of 133.3 to 200 MHz are right (1080p yes; 720p, 1280x1024, 1440p no). Nothing of it shows in timing reports or MiSTer screenshots.
+- Now: location assignment in both .qsf, and build.sh refuses a core with another counter (tested with the two bad builds). Virus seed 2 with the assignment: counter 5, 0.481/0.618 ns.
+- v1.4: both cores have counter 5. Not confirmed yet by the reporter (QMTech board).
