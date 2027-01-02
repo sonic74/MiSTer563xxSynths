@@ -506,4 +506,4 @@ adding or moving a label needs only this script (and the rows in YM / YV). Micro
 - The framework's sys/pll_cfg/pll_cfg_hdmi.v (cut down by MiSTer) writes only output counter 5 of the HDMI PLL. Quartus is free to choose: the Virus with seed 2 got counter 7 (v1.3, and an unreleased build), all others of 33 builds 5.
   Then the division stays 3 and only pixel clocks of 133.3 to 200 MHz are right (1080p yes; 720p, 1280x1024, 1440p no). Nothing of it shows in timing reports or MiSTer screenshots.
 - Now: location assignment in both .qsf, and build.sh refuses a core with another counter (tested with the two bad builds). Virus seed 2 with the assignment: counter 5, 0.481/0.618 ns.
-- v1.4: both cores have counter 5. Not confirmed yet by the reporter (QMTech board).
+- v1.4: both cores have counter 5. Confirmed by the reporter (QMTech board, 1280x720): the Virus core works again, issue closed 2027-01-02.
