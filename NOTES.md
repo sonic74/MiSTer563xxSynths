@@ -490,7 +490,7 @@ rtl/filter_view.sv listens to the stores and loads of the DSP (registered copies
   run_cosim, run_core, run_files, run_video OK.
 - Builds (HDMI / core ns): seed 1 0.260/0.429, 2 0.557/0.774, 3 0.315/0.625, 4 0.556/0.698; 25,650 ALMs (61 %), 525 M10K (95 %), 46 DSP blocks.
 
-### Labels for the front panel and keys (2027-01-01, not tried on hardware yet)
+### Labels for the front panel and keys (2027-01-01; Microwave seed 4 runs on the MiSTer, screenshots of the demo song)
 rtl/label_view.sv, both cores: text layer in cells of 8 x 14 pixels (large, because thin lines flicker at 15 kHz interlaced), always visible. Texts, styles and font are made by tools/gen/gen_labels.py;
 adding or moving a label needs only this script (and the rows in YM / YV). Microwave: LEDs are cells, too; names of F1-F5 from row 11 while Shift is held; dark in the demo song.
 - Keys of the four dials are below their values: the firmware's pages have four columns of 10 characters (xtpanel). Frames of the groups: mw_video.
