@@ -12,8 +12,8 @@ unmodified on an FPGA implementation of the DSP, which was compared with the emu
 | DSP | Motorola DSP56303, 72 MHz | Motorola DSP56303, 72 MHz (81.92 MHz in the original) |
 | Controller | 8051 family (not Motorola); its tasks are done by own logic | Motorola MC68331 (CPU32) with timers and serial ports, runs the original program |
 | Sample rate | 46.875 kHz | 40 kHz |
-| Logic (ALMs, of 41,910) | 25,700 (61 %) | 33,900 (81 %) |
-| Block RAM (M10K, of 553) | 525 (95 %) | 475 (86 %) |
+| Logic (ALMs, of 41,910) | 25,900 (62 %) | 34,100 (81 %) |
+| Block RAM (M10K, of 553) | 529 (96 %) | 473 (86 %) |
 | DSP blocks (of 112) | 46 (41 %) | 52 (46 %) |
 
 FPGA resources of the Cyclone V SE in the DE10-Nano, including the MiSTer framework.

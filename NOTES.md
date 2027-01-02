@@ -499,3 +499,5 @@ adding or moving a label needs only this script (and the rows in YM / YV). Micro
 - The first version (120 lines) had a group "Envelope dials" (LEDs 12, 16-18, key F). Removed: there are no such dials here, the key does nothing for the sound (it still works, not documented in the README).
 - Microwave builds of that version (HDMI / core ns): seed 1 0.114/0.576, 3 0.414/0.902, 4 0.515/0.522, 5 0.536/0.811; 34,000 ALMs (81 %), 463 M10K, 52 DSP blocks.
   First Virus builds failed: Quartus reads the `include of the other generate branch, too, so both text tables must be in rtl/ (run_video now searches only the folders of each project).
+- Builds with the final layout (HDMI / core ns, setup): Microwave seed 1 0.253/0.627, 4 0.525/0.669, 5 0.103/1.045; seed 3 failed (hold -0.026 in the core clock, no release); 34,060 ALMs (81 %), 473 M10K.
+  Virus (smallest two): seed 1 0.514/0.612, 2 0.365/0.395, 3 0.376/0.403, 4 0.086/0.689; 25,876 ALMs (62 %), 529 M10K (96 %). Chosen: Microwave seed 4, Virus seed 1.
